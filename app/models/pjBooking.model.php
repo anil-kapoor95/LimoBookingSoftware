@@ -59,7 +59,11 @@ class pjBookingModel extends pjAppModel
 		array('name' => 'cc_num', 'type' => 'blob', 'default' => ':NULL', 'encrypt' => 'AES'),
 		array('name' => 'cc_exp_month', 'type' => 'blob', 'default' => ':NULL', 'encrypt' => 'AES'),
 		array('name' => 'cc_exp_year', 'type' => 'blob', 'default' => ':NULL', 'encrypt' => 'AES'),
-		array('name' => 'cc_code', 'type' => 'blob', 'default' => ':NULL', 'encrypt' => 'AES')
+		array('name' => 'cc_code', 'type' => 'blob', 'default' => ':NULL', 'encrypt' => 'AES'),
+		
+		array('name' => 'voucher_id', 'type' => 'int', 'default' => ':NULL'),
+		array('name' => 'voucher_code', 'type' => 'varchar', 'default' => ':NULL'),
+		array('name' => 'discount', 'type' => 'decimal', 'default' => '0.00')
 	);
 	
 	public static function factory($attr=array())

@@ -1,4 +1,12 @@
 <?php
+$pjLbsIs11 = (isset($_GET['theme']) ? $_GET['theme'] : (isset($tpl['option_arr']['o_theme']) ? $tpl['option_arr']['o_theme'] : '')) === 'theme11';
+if($pjLbsIs11)
+{
+	include dirname(__FILE__) . '/theme11/pjActionGetPrices.php';
+	return;
+}
+?>
+<?php
 if( (isset($tpl['avail_extra_arr']) && !empty($tpl['avail_extra_arr'])) || (isset($tpl['included_extra_arr']) && !empty($tpl['included_extra_arr'])) )
 { 
 	?>
@@ -72,15 +80,19 @@ if( (isset($tpl['avail_extra_arr']) && !empty($tpl['avail_extra_arr'])) || (isse
 
 <div class="pjLbs-subtotal">
 	<p>
-		<span><?php __('front_extras');?>:</span>
+		<span><?php __('front_original_amount');?>:</span>
+
+		<span><?php echo pjUtil::formatCurrencySign(number_format($tpl['price_arr']['subtotal'] - $tpl['price_arr']['extra'], 2), $tpl['option_arr']['o_currency']);?></span>
+	</p>
+	<?php if ($tpl['price_arr']['extra'] > 0) { ?>
+	<p>
+		<span><?php __('front_additional_charges');?>:</span>
 
 		<span><?php echo pjUtil::formatCurrencySign(number_format($tpl['price_arr']['extra'], 2), $tpl['option_arr']['o_currency']);?></span>
 	</p>
-	<p>
-		<span><?php __('front_subtotal');?>:</span>
-
-		<span><?php echo pjUtil::formatCurrencySign(number_format($tpl['price_arr']['subtotal'], 2), $tpl['option_arr']['o_currency']);?></span>
-	</p>
+	<?php } ?>
+	<?php $pjLbsVmode = 'box'; include dirname(__FILE__) . '/elements/voucher.php'; ?>
+	<?php $pjLbsVmode = 'rows'; include dirname(__FILE__) . '/elements/voucher.php'; ?>
 
 	<p>
 		<span><?php __('front_tax');?>:</span>
@@ -99,4 +111,4 @@ if( (isset($tpl['avail_extra_arr']) && !empty($tpl['avail_extra_arr'])) || (isse
 
 		<span><?php echo pjUtil::formatCurrencySign(number_format($tpl['price_arr']['deposit'], 2), $tpl['option_arr']['o_currency']);?></span>
 	</p>
-</div><!-- /.pjLbs-subtotal -->		
+</div><!-- /.pjLbs-subtotal -->

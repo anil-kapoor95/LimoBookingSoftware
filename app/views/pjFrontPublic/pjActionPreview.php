@@ -1,5 +1,10 @@
 <?php
 include_once dirname(__FILE__) . '/elements/header.php';
+if($pjLbsIs11)
+{
+	include dirname(__FILE__) . '/theme11/pjActionPreview.php';
+	return;
+}
 
 $STORE = @$_SESSION[$controller->defaultStore];
 $FORM = @$_SESSION[$controller->defaultForm];;
@@ -29,7 +34,19 @@ $FORM = @$_SESSION[$controller->defaultForm];;
 				<li>
 					<div class="row">
 						<div class="col-xs-6">
-							<em><?php __('front_extra_price');?></em>
+							<em><?php __('front_original_amount');?></em>
+						</div><!-- /.col-md-6 -->
+	
+						<div class="col-md-2 col-md-offset-4 col-xs-6 text-right">
+							<strong><?php echo pjUtil::formatCurrencySign(number_format($tpl['price_arr']['subtotal'] - $tpl['price_arr']['extra'], 2), $tpl['option_arr']['o_currency']);?></strong>
+						</div><!-- /.col-md-2 -->
+					</div><!-- /.row -->
+				</li>
+				<?php if($tpl['price_arr']['extra'] > 0){ ?>
+				<li>
+					<div class="row">
+						<div class="col-xs-6">
+							<em><?php __('front_additional_charges');?></em>
 						</div><!-- /.col-md-6 -->
 	
 						<div class="col-md-2 col-md-offset-4 col-xs-6 text-right">
@@ -37,18 +54,33 @@ $FORM = @$_SESSION[$controller->defaultForm];;
 						</div><!-- /.col-md-2 -->
 					</div><!-- /.row -->
 				</li>
+				<?php } ?>
+				<?php if(!empty($tpl['price_arr']['discount']) && $tpl['price_arr']['voucher_status'] == 'OK'){ ?>
 				<li>
 					<div class="row">
 						<div class="col-xs-6">
-							<em><?php __('front_subtotal');?></em>
+							<em><?php __('front_voucher_discount');?> (<?php echo pjSanitize::html($tpl['price_arr']['voucher_applied']);?>)</em>
 						</div><!-- /.col-md-6 -->
 	
 						<div class="col-md-2 col-md-offset-4 col-xs-6 text-right">
-							<strong><?php echo pjUtil::formatCurrencySign(number_format($tpl['price_arr']['subtotal'], 2), $tpl['option_arr']['o_currency']);?></strong>
+							<strong>- <?php echo pjUtil::formatCurrencySign(number_format($tpl['price_arr']['discount'], 2), $tpl['option_arr']['o_currency']);?></strong>
 						</div><!-- /.col-md-2 -->
 					</div><!-- /.row -->
 				</li>
-				
+				<?php } ?>
+				<?php if(!empty($tpl['price_arr']['discount']) && $tpl['price_arr']['voucher_status'] == 'OK'){ ?>
+				<li>
+					<div class="row">
+						<div class="col-xs-6">
+							<em><?php __('front_subtotal_after_discount');?></em>
+						</div><!-- /.col-md-6 -->
+	
+						<div class="col-md-2 col-md-offset-4 col-xs-6 text-right">
+							<strong><?php echo pjUtil::formatCurrencySign(number_format($tpl['price_arr']['subtotal_after'], 2), $tpl['option_arr']['o_currency']);?></strong>
+						</div><!-- /.col-md-2 -->
+					</div><!-- /.row -->
+				</li>
+				<?php } ?>
 				<li>
 					<div class="row">
 						<div class="col-xs-6">

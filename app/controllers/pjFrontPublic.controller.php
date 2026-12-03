@@ -66,13 +66,49 @@ class pjFrontPublic extends pjFront
 						pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 110));
 					}
 					
+					// required fields: a value of only spaces is empty
+					$req = array('pickup_address');
+					// the reason select only exists when the chosen service has reasons
+					if (pjReasonServiceModel::factory()->where('service_id', $_SESSION[$this->defaultStore]['service_id'])->findCount()->getData() > 0)
+					{
+						$req[] = 'reason_id';
+					}
+					foreach (array('title', 'fname', 'lname', 'phone', 'email', 'company', 'address', 'city', 'state', 'zip', 'country', 'notes') as $bf)
+					{
+						if (isset($this->option_arr['o_bf_include_' . $bf]) && (int) $this->option_arr['o_bf_include_' . $bf] === 3)
+						{
+							$req[] = 'c_' . $bf;
+						}
+					}
+					foreach ($req as $rf)
+					{
+						if (!isset($_POST[$rf]) || (is_string($_POST[$rf]) && trim($_POST[$rf]) === ''))
+						{
+							pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 122, 'field' => $rf, 'text' => __('front_required_field', true)));
+						}
+					}
+					
 					$date_time = pjUtil::formatDate($_POST['booking_date'], $this->option_arr['o_date_format']) . ' ' . date("H:i:s", strtotime($_POST['booking_time']));
 					$date_time_ts = strtotime($date_time);
-					if(time() + $this->option_arr['o_hour_earlier'] * 3600 > $date_time_ts)
+					$chk_dt = pjAppController::getVoucherDateTime($_POST, $this->option_arr);
+					if($chk_dt[0] === NULL || $chk_dt[1] === NULL || time() + $this->option_arr['o_hour_earlier'] * 3600 > $date_time_ts)
 					{
 						pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 120));
 					}
 					
+					if (isset($_POST['voucher_code']))
+					{
+						$_POST['voucher_code'] = pjVoucherModel::normalize($_POST['voucher_code']);
+						if ($_POST['voucher_code'] !== '')
+						{
+							$v_dt = pjAppController::getVoucherDateTime($_POST, $this->option_arr);
+							$v_chk = pjVoucherModel::check($_POST['voucher_code'], $_SESSION[$this->defaultStore]['fleet_id'], $v_dt[0], $v_dt[1]);
+							if ($v_chk['status'] != 'OK')
+							{
+								pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 121, 'text' => pjVoucherModel::message($v_chk['error'])));
+							}
+						}
+					}
 					$_SESSION[$this->defaultForm] = $_POST;
 						
 					pjAppController::jsonResponse(array('status' => 'OK', 'code' => 200));
@@ -140,11 +176,17 @@ class pjFrontPublic extends pjFront
 					
 					$passengers = isset($_SESSION[$this->defaultForm]['passengers']) ? $_SESSION[$this->defaultForm]['passengers'] : 1;
 					$extra_id_arr = isset($_SESSION[$this->defaultForm]['extra_id']) && is_array($_SESSION[$this->defaultForm]['extra_id']) ? array_keys($_SESSION[$this->defaultForm]['extra_id']) : array();
-					$price_arr = pjAppController::calPrice($_SESSION[$this->defaultStore]['fleet_id'], $_SESSION[$this->defaultStore]['service_id'], $extra_id_arr, $passengers, $this->option_arr);
+					$v_form = isset($_SESSION[$this->defaultForm]) && is_array($_SESSION[$this->defaultForm]) ? $_SESSION[$this->defaultForm] : array();
+					$v_code = isset($v_form['voucher_code']) ? pjVoucherModel::normalize($v_form['voucher_code']) : '';
+					$v_dt = pjAppController::getVoucherDateTime($v_form, $this->option_arr);
+					$price_arr = pjAppController::calPrice($_SESSION[$this->defaultStore]['fleet_id'], $_SESSION[$this->defaultStore]['service_id'], $extra_id_arr, $passengers, $this->option_arr, $v_code, $v_dt[0], $v_dt[1]);
 					
 					$this->set('price_arr', $price_arr);
 					$this->set('passengers', $passengers);
 					$this->set('extra_id_arr', $extra_id_arr);
+					$this->set('voucher_active', pjVoucherModel::hasActive() || $price_arr['voucher_status'] !== NULL);
+					$this->set('voucher_typed', $v_code);
+					$this->set('voucher_apply_req', false);
 				}
 			}else{
 				pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 100, 'text' => ''));
@@ -190,11 +232,23 @@ class pjFrontPublic extends pjFront
 				$passengers = isset($_POST['passengers']) ? $_POST['passengers'] : 1;
 				$extra_id_arr = isset($_POST['extra_id']) && is_array($_POST['extra_id']) ? array_keys($_POST['extra_id']) : array();
 				
-				$price_arr = pjAppController::calPrice($_SESSION[$this->defaultStore]['fleet_id'], $_SESSION[$this->defaultStore]['service_id'], $extra_id_arr, $passengers, $this->option_arr);
+				// Voucher: the code typed now (Apply) wins over the code already applied (hidden field voucher_code)
+				$v_apply_req = isset($_POST['voucher_apply']);
+				$v_typed = $v_apply_req ? pjVoucherModel::normalize($_POST['voucher_apply']) : '';
+				$v_code = $v_typed !== '' ? $v_typed : (isset($_POST['voucher_code']) ? pjVoucherModel::normalize($_POST['voucher_code']) : '');
+				$v_dt = pjAppController::getVoucherDateTime($_POST, $this->option_arr);
+				$price_arr = pjAppController::calPrice($_SESSION[$this->defaultStore]['fleet_id'], $_SESSION[$this->defaultStore]['service_id'], $extra_id_arr, $passengers, $this->option_arr, $v_code, $v_dt[0], $v_dt[1]);
+				if ($v_apply_req && $v_typed === '')
+				{
+					$price_arr['voucher_status'] = 'empty';
+				}
 	
 				$this->set('price_arr', $price_arr);
 				$this->set('passengers', $passengers);
 				$this->set('extra_id_arr', $extra_id_arr);
+				$this->set('voucher_active', pjVoucherModel::hasActive() || $price_arr['voucher_status'] !== NULL);
+				$this->set('voucher_typed', $v_code);
+				$this->set('voucher_apply_req', $v_apply_req);
 			}else{
 				pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 100, 'text' => ''));
 			}
@@ -224,7 +278,10 @@ class pjFrontPublic extends pjFront
 				
 				$passengers = isset($_SESSION[$this->defaultForm]['passengers']) ? $_SESSION[$this->defaultForm]['passengers'] : 1;
 				$extra_id_arr = isset($_SESSION[$this->defaultForm]['extra_id']) && is_array($_SESSION[$this->defaultForm]['extra_id']) ? array_keys($_SESSION[$this->defaultForm]['extra_id']) : array();
-				$price_arr = pjAppController::calPrice($_SESSION[$this->defaultStore]['fleet_id'], $_SESSION[$this->defaultStore]['service_id'], $extra_id_arr, $passengers, $this->option_arr);
+				$v_form = isset($_SESSION[$this->defaultForm]) && is_array($_SESSION[$this->defaultForm]) ? $_SESSION[$this->defaultForm] : array();
+				$v_code = isset($v_form['voucher_code']) ? pjVoucherModel::normalize($v_form['voucher_code']) : '';
+				$v_dt = pjAppController::getVoucherDateTime($v_form, $this->option_arr);
+				$price_arr = pjAppController::calPrice($_SESSION[$this->defaultStore]['fleet_id'], $_SESSION[$this->defaultStore]['service_id'], $extra_id_arr, $passengers, $this->option_arr, $v_code, $v_dt[0], $v_dt[1]);
 					
 				$this->set('price_arr', $price_arr);
 				$this->set('passengers', $passengers);

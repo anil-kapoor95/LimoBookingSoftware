@@ -1,3 +1,6 @@
+<?php
+$pjLbsIs11 = (isset($_GET['theme']) ? $_GET['theme'] : (isset($tpl['option_arr']['o_theme']) ? $tpl['option_arr']['o_theme'] : '')) === 'theme11';
+?>
 <div class="pjLbs-head">
 	<div class="row">
 		<div class="col-sm-4 col-xs-8">
@@ -30,6 +33,30 @@
 				} 
 				?>
 			</select>
+			<?php
+			if($pjLbsIs11)
+			{
+				$pjLbsSteps = array('loadFleets' => 'front_select_vehicle_type', 'loadCheckout' => 'front_checkout', 'loadPreview' => 'front_preview');
+				$pjLbsCurrent = 0;
+				if($_GET['action'] == 'pjActionCheckout') { $pjLbsCurrent = 1; }
+				if($_GET['action'] == 'pjActionPreview' || $_GET['action'] == 'pjActionGetPaymentForm') { $pjLbsCurrent = 2; }
+				?>
+				<ol class="pjLbs-steps">
+					<?php
+					$pjLbsN = 0;
+					foreach($pjLbsSteps as $pjLbsLoad => $pjLbsKey)
+					{
+						$pjLbsCls = $pjLbsN == $pjLbsCurrent ? ' on' : ($pjLbsN < $pjLbsCurrent ? ' done' : ' disabled');
+						?>
+						<li class="pjLbs-step pjLbsStep<?php echo $pjLbsCls;?>" data-load="<?php echo $pjLbsLoad;?>"><i><?php echo $pjLbsN < $pjLbsCurrent ? '&#10003;' : ($pjLbsN + 1);?></i><span><?php __($pjLbsKey);?></span></li>
+						<?php
+						$pjLbsN++;
+					}
+					?>
+				</ol>
+				<?php
+			}
+			?>
 		</div>
 		<?php if ((!isset($_GET['hide']) || (int) $_GET['hide'] === 0) && isset($tpl['locale_arr']) && is_array($tpl['locale_arr']) && count($tpl['locale_arr']) > 1) : ?>
 		<?php

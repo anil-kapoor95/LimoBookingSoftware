@@ -7,13 +7,13 @@
 		<?php
 		foreach ($controller->getCss() as $css)
 		{
-			echo '<link type="text/css" rel="stylesheet" href="'.(isset($css['remote']) && $css['remote'] ? NULL : PJ_INSTALL_URL).$css['path'].htmlspecialchars($css['file']).'" />';
+			echo '<link type="text/css" rel="stylesheet" href="'.(isset($css['remote']) && $css['remote'] ? NULL : PJ_INSTALL_URL).$css['path'].htmlspecialchars($css['file']).((isset($css['remote']) && $css['remote']) ? '' : '?v=' . pjAppController::assetVersion()).'" />';
 		}
 		foreach ($controller->getJs() as $js)
 		{
 			$_pj_remote = isset($js['remote']) && $js['remote'];
 			$_pj_fs = rtrim(PJ_INSTALL_PATH, '/\\') . '/' . ltrim($js['path'].$js['file'], '/');
-			$_pj_ver = (!$_pj_remote && @file_exists($_pj_fs)) ? '?v=' . @filemtime($_pj_fs) : '';
+			$_pj_ver = $_pj_remote ? '' : '?v=' . pjAppController::assetVersion();
 			echo '<script src="'.($_pj_remote ? NULL : PJ_INSTALL_URL).$js['path'].htmlspecialchars($js['file']).$_pj_ver.'"></script>';
 		}
 		?>

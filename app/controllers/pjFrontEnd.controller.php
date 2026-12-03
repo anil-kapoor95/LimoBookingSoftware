@@ -18,6 +18,10 @@ class pjFrontEnd extends pjFront
 		$this->setAjax(false);
 		$this->setLayout('pjActionFront');
 		
+		// A fresh page load starts a new booking: drop any previously stored selection and entered details
+		// (a logged-in client keeps their login and profile data via $_SESSION[defaultFrontClient]).
+		unset($_SESSION[$this->defaultStore], $_SESSION[$this->defaultForm]);
+		
 		$_terms_conditions = pjMultiLangModel::factory()->select('t1.*')
 			->where('t1.model','pjOption')
 			->where('t1.locale', $this->getLocaleId())
@@ -33,6 +37,8 @@ class pjFrontEnd extends pjFront
 		
 		ob_start();
 		header("Content-Type: text/javascript; charset=utf-8");
+		header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+		header("Pragma: no-cache");
 	}
 	
 	public function pjActionLoadCss()
@@ -42,7 +48,7 @@ class pjFrontEnd extends pjFront
 	
 		$theme = $this->option_arr['o_theme'];
 		$fonts = $this->option_arr['o_theme'];
-		if(isset($_GET['theme']) && in_array($_GET['theme'], array('theme1', 'theme2', 'theme3', 'theme4', 'theme5', 'theme6', 'theme7', 'theme8', 'theme9', 'theme10')))
+		if(isset($_GET['theme']) && in_array($_GET['theme'], array('theme1', 'theme2', 'theme3', 'theme4', 'theme5', 'theme6', 'theme7', 'theme8', 'theme9', 'theme10', 'theme11')))
 		{
 			$theme = $_GET['theme'];
 			$fonts = $_GET['theme'];
@@ -55,6 +61,14 @@ class pjFrontEnd extends pjFront
 				array('file' => 'transitions.css', 'path' => PJ_CSS_PATH))
 		);
 		header("Content-Type: text/css; charset=utf-8");
+		header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+		header("Pragma: no-cache");
+		$theme11_design = '';
+		if($theme == 'theme11')
+		{
+			$theme11_design = pjTheme11::buildCss($this->option_arr);
+			echo pjTheme11::fontImport($this->option_arr);
+		}
 		foreach ($arr as $item)
 		{
 			ob_start();
@@ -73,6 +87,10 @@ class pjFrontEnd extends pjFront
 						$string
 				) . "\n";
 			}
+		}
+		if($theme11_design != '')
+		{
+			echo str_replace("pjWrapper", "pjWrapperLimoBooking_" . $theme, $theme11_design) . "\n";
 		}
 		exit;
 	}
@@ -166,7 +184,7 @@ class pjFrontEnd extends pjFront
 						$_SESSION[$this->defaultForm]['c_phone'] = $client['phone'];
 						
 						$_SESSION[$this->defaultForm]['c_company'] = $client['company'];
-						$_SESSION[$this->defaultForm]['c_lname'] = $client['address'];
+						$_SESSION[$this->defaultForm]['c_address'] = $client['address'];
 						$_SESSION[$this->defaultForm]['c_city'] = $client['city'];
 						$_SESSION[$this->defaultForm]['c_state'] = $client['state'];
 						$_SESSION[$this->defaultForm]['c_zip'] = $client['zip'];
@@ -246,6 +264,17 @@ class pjFrontEnd extends pjFront
 	
 			$STORE = @$_SESSION[$this->defaultStore];
 			$FORM = @$_SESSION[$this->defaultForm];
+			
+			// A voucher that is no longer valid stops the booking before anything is saved
+			if (!empty($FORM['voucher_code']))
+			{
+				$v_dt = pjAppController::getVoucherDateTime($FORM, $this->option_arr);
+				$v_chk = pjVoucherModel::check($FORM['voucher_code'], $STORE['fleet_id'], $v_dt[0], $v_dt[1]);
+				if ($v_chk['status'] != 'OK')
+				{
+					pjAppController::jsonResponse(array('code' => 121, 'text' => pjVoucherModel::message($v_chk['error'])));
+				}
+			}
 	
 			$data = array();
 			$client_data = array();
@@ -305,12 +334,22 @@ class pjFrontEnd extends pjFront
 			
 			$passengers = isset($FORM['passengers']) ? $FORM['passengers'] : 1;
 			$extra_id_arr = isset($FORM['extra_id']) && is_array($FORM['extra_id']) ? array_keys($FORM['extra_id']) : array();
-			$price_arr = pjAppController::calPrice($STORE['fleet_id'], $STORE['service_id'], $extra_id_arr, $passengers, $this->option_arr);
+			// The voucher is re-validated here: never trust the posted form, price it again on the server
+			$v_code = isset($FORM['voucher_code']) ? pjVoucherModel::normalize($FORM['voucher_code']) : '';
+			$v_dt = pjAppController::getVoucherDateTime($FORM, $this->option_arr);
+			$price_arr = pjAppController::calPrice($STORE['fleet_id'], $STORE['service_id'], $extra_id_arr, $passengers, $this->option_arr, $v_code, $v_dt[0], $v_dt[1]);
+			if ($v_code !== '' && $price_arr['voucher_status'] != 'OK')
+			{
+				pjAppController::jsonResponse(array('code' => 121, 'text' => pjVoucherModel::message($price_arr['voucher_status'])));
+			}
 			
 			$data['sub_total'] = $price_arr['subtotal'];
 			$data['tax'] = $price_arr['tax'];
 			$data['total'] = $price_arr['total'];
 			$data['deposit'] = $price_arr['deposit'];
+			$data['discount'] = $price_arr['discount'];
+			$data['voucher_id'] = $price_arr['voucher_id'] > 0 ? $price_arr['voucher_id'] : ':NULL';
+			$data['voucher_code'] = $price_arr['voucher_status'] == 'OK' ? $price_arr['voucher_applied'] : ':NULL';
 			$data['booking_date'] = pjUtil::formatDate($FORM['booking_date'], $this->option_arr['o_date_format']) . ' ' . date("H:i:s", strtotime($FORM['booking_time']));
 			if($FORM['is_single'] == 'F')
 			{
@@ -360,12 +399,29 @@ class pjFrontEnd extends pjFront
 					$pjBookingExtraModel->commit();
 				}
 				
+				if ($price_arr['voucher_status'] == 'OK')
+				{
+					// snapshot of the voucher as it was used (the voucher itself can be edited or deleted later)
+					pjVoucherUsageModel::factory()->setAttributes(array(
+						'voucher_id' => $price_arr['voucher_id'],
+						'booking_id' => $id,
+						'voucher_code' => $price_arr['voucher_applied'],
+						'discount_type' => $price_arr['voucher_type'],
+						'discount_value' => $price_arr['voucher_value'],
+						'discount_amount' => $price_arr['discount'],
+						'subtotal_before' => $price_arr['subtotal'],
+						'currency' => $this->option_arr['o_currency'],
+						'client_email' => isset($FORM['c_email']) ? $FORM['c_email'] : ':NULL',
+						'ip' => pjUtil::getClientIp()
+					))->insert();
+				}
+				
 				$pdata = array();
 				$pdata['booking_id'] = $id;
 				$pdata['payment_method'] = $payment;
 				$pdata['payment_type'] = 'online';
 				$pdata['amount'] = $arr['deposit'];
-				$pdata['status'] = 'notpaid';
+				$pdata['status'] = (float) $arr['deposit'] > 0 ? 'notpaid' : 'paid';
 				pjBookingPaymentModel::factory()->setAttributes($pdata)->insert();
 	
 				pjAppController::pjActionConfirmSend($this->option_arr, $arr, PJ_SALT, 'confirm', $this->getLocaleId());
@@ -373,6 +429,11 @@ class pjFrontEnd extends pjFront
 				unset($_SESSION[$this->defaultStore]);
 				unset($_SESSION[$this->defaultForm]);
 					
+				// A 100% voucher leaves nothing to pay online: do not send the customer to a gateway for 0.00
+				if ((float) $arr['deposit'] <= 0 && in_array($payment, array('paypal', 'authorize')))
+				{
+					$payment = 'cash';
+				}
 				$json = array('code' => 200, 'text' => '', 'booking_id' => $id, 'payment' => $payment);
 				pjAppController::jsonResponse($json);
 			}else {

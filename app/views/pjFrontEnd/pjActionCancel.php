@@ -104,9 +104,19 @@
 						<td><?php echo $tpl['arr']['cc_exp_month'] . '/' . $tpl['arr']['cc_exp_year']; ?></td>
 					</tr>
 					<tr>
-						<td><?php __('front_subtotal'); ?></td>
+						<td><?php __('front_original_amount'); ?></td>
 						<td><?php echo pjUtil::formatCurrencySign(number_format(floatval($tpl['arr']['sub_total']), 2), $tpl['option_arr']['o_currency'], " "); ?></td>
 					</tr>
+					<?php if (!empty($tpl['arr']['voucher_code']) && (float) $tpl['arr']['discount'] > 0) { ?>
+					<tr>
+						<td><?php __('front_voucher_discount'); ?> (<?php echo pjSanitize::html($tpl['arr']['voucher_code']); ?>)</td>
+						<td>- <?php echo pjUtil::formatCurrencySign(number_format(floatval($tpl['arr']['discount']), 2), $tpl['option_arr']['o_currency'], " "); ?></td>
+					</tr>
+					<tr>
+						<td><?php __('front_subtotal_after_discount'); ?></td>
+						<td><?php echo pjUtil::formatCurrencySign(number_format(floatval($tpl['arr']['sub_total']) - floatval($tpl['arr']['discount']), 2), $tpl['option_arr']['o_currency'], " "); ?></td>
+					</tr>
+					<?php } ?>
 					<tr>
 						<td><?php __('front_tax'); ?></td>
 						<td><?php echo pjUtil::formatCurrencySign(number_format(floatval($tpl['arr']['tax']), 2), $tpl['option_arr']['o_currency'], " "); ?></td>

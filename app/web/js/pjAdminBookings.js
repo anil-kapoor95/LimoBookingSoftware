@@ -83,8 +83,16 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 				}
 			}, myLabel.max_number);
 			
+			// a typed voucher code has to be applied (checked by the server) before the enquiry is saved
+			$.validator.addMethod('voucherApplied', function (value, element) {
+				return $.trim(value) === '' || $(element).attr('data-applied') == '1';
+			}, myLabel.voucher_unapplied);
+			
 			$frmCreateBooking.validate({
 				rules: {
+					voucher_code: {
+						voucherApplied: true
+					},
 					passengers: {
 						positiveNumber: true,
 						maximumNumber: true
@@ -95,7 +103,10 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 					}
 				},
 				errorPlacement: function (error, element) {
-					if(element.attr('name') == 'booking_date' || element.attr('name') == 'passengers')
+					if(element.attr('name') == 'voucher_code')
+					{
+						$('#voucherMsg').empty().append(error);
+					}else if(element.attr('name') == 'booking_date' || element.attr('name') == 'passengers')
 					{
 						error.insertAfter(element.parent().parent());
 					}else{
@@ -443,42 +454,130 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 				calcPrice();
 			});	
 		}
+		function voucherState(applied, data, text, isError)
+		{
+			var $code = $('#voucher_code'), $d = $('#discount');
+			if (applied)
+			{
+				$code.val(data.code).attr('data-applied', '1').prop('readonly', true);
+				$d.attr('data-vtype', data.type).attr('data-vvalue', data.value);
+				$('#btnVoucherApply').hide();
+				$('#btnVoucherRemove').show();
+				$('#discountRow').show();
+			} else {
+				$code.attr('data-applied', '0').prop('readonly', false);
+				$d.removeAttr('data-vtype').removeAttr('data-vvalue').val('0.00');
+				$('#btnVoucherApply').show();
+				$('#btnVoucherRemove').hide();
+				$('#discountRow').hide();
+			}
+			// success messages go away by themselves after 3 seconds; errors stay until the code changes
+			clearTimeout(window.pjVoucherMsgTimer);
+			// one message at a time, under the input (the same container the validator uses)
+			$('#voucherMsg').html(!text ? '' : (isError
+				? '<em><label class="err">' + $('<div/>').text(text).html() + '</label></em>'
+				: '<em><label class="err ok">' + $('<div/>').text(text).html() + '</label></em>'));
+			if (text && !isError)
+			{
+				window.pjVoucherMsgTimer = setTimeout(function () {
+					$('#voucherMsg').fadeOut(300, function () { $(this).empty().show(); });
+				}, 3000);
+			}
+			calcPrice();
+		}
+		function checkVoucher(silent)
+		{
+			var bd = $.trim($('#booking_date').val()).split(' '),
+				post = $frmCreateBooking.serializeArray();
+			post.push({name: 'booking_date_only', value: bd.shift() || ''});
+			post.push({name: 'booking_time_only', value: bd.join(' ')});
+			$.post("index.php?controller=pjAdminBookings&action=pjActionCheckVoucher", post).done(function (res) {
+				if (res && res.status == 'OK')
+				{
+					voucherState(true, res, res.text, false);
+				} else {
+					voucherState(false, null, res ? res.text : '', true);
+					if (silent) { $('#voucher_code').val(''); }
+				}
+			});
+		}
+		if ($frmCreateBooking.length > 0)
+		{
+			$('#voucher_code').attr('data-applied', '0');
+			$("#btnVoucherApply").on("click", function () {
+				$('#voucher_code').val($.trim($('#voucher_code').val()));
+				checkVoucher(false);
+			});
+			$("#btnVoucherRemove").on("click", function () {
+				$('#voucher_code').val('');
+				voucherState(false, null, myLabel.voucher_removed, false);
+			});
+			$("#voucher_code").on("input", function () {
+				$('#voucherMsg').empty();
+			});
+			$("#voucher_code").on("keydown", function (e) {
+				if (e.keyCode == 13) { e.preventDefault(); $("#btnVoucherApply").trigger('click'); }
+			});
+			// anything the voucher depends on changed: the server decides again
+			$frmCreateBooking.on("change", "#fleet_id, #service_id, #booking_date, #passengers, .pjAvailExtra", function () {
+				if ($('#voucher_code').attr('data-applied') == '1') { checkVoucher(true); }
+			});
+		}
 		function calcPrice()
 		{
 			var sub_total = 0, 
 				total = 0,
 				tax = 0,
 				deposit = 0;
-			var passengers = $('#passengers').val() != "" ? parseInt($('#passengers').val(), 10) : 0;
+			var passengers = $('#passengers').val() != "" ? parseInt($('#passengers').val(), 10) : 0,
+				extras_total = 0, discount = 0, service_price = 0;
 			if($('#service_id').val() != '')
 			{
-				var service_price = parseFloat($('option:selected', $('#service_id')).attr('data-price'));
+				service_price = parseFloat($('option:selected', $('#service_id')).attr('data-price'));
 				sub_total += service_price;
 				
 				$(".pjAvailExtra").each(function() {
 					if($(this).is(':checked'))
 					{
-						if($(this).attr('data-per') == 'person')
-						{
-							sub_total += parseFloat($(this).attr('data-price')) * passengers;
-						}else{
-							sub_total += parseFloat($(this).attr('data-price'));
-						}
+						var ex_price = $(this).attr('data-per') == 'person' ? parseFloat($(this).attr('data-price')) * passengers : parseFloat($(this).attr('data-price'));
+						sub_total += ex_price;
+						extras_total += ex_price;
 					}
 				});
 				
-				tax = (sub_total * parseFloat($('#tax').attr('data-tax'))) / 100;
-				total = sub_total + tax;
+				// voucher on this enquiry: a percentage follows the new subtotal, a fixed amount stays; never more than the subtotal
+				if ($('#discount').length > 0)
+				{
+					var vtype = $('#discount').attr('data-vtype'),
+						vvalue = parseFloat($('#discount').attr('data-vvalue'));
+					if (vtype !== undefined && !isNaN(vvalue))
+					{
+						discount = vtype == 'percent' ? sub_total * Math.min(100, vvalue) / 100 : vvalue;
+					} else {
+						discount = parseFloat($('#discount').val()) || 0;
+					}
+					discount = Math.round(Math.min(discount, sub_total) * 100) / 100;
+					$('#discount').val(discount.toFixed(2));
+				}
+				tax = ((sub_total - discount) * parseFloat($('#tax').attr('data-tax'))) / 100;
+				total = sub_total - discount + tax;
 				deposit = (total * parseFloat($('#deposit').attr('data-deposit'))) / 100;
 			}
 			if(sub_total != 0)
 			{
 				$('#sub_total').val(sub_total.toFixed(2));
+				$('#original_amount').val((sub_total - extras_total).toFixed(2));
+				$('#extras_total').val(extras_total.toFixed(2));
+				$('#extrasRow').toggle(extras_total > 0);
+				$('#sub_after').val((sub_total - discount).toFixed(2));
+				$('#afterRow').toggle(discount > 0);
 				$('#tax').val(tax.toFixed(2));
 	    		$('#total').val(total.toFixed(2));
 	    		$('#deposit').val(deposit.toFixed(2));
 			}else{
 				$('#sub_total').val("");
+				$('#original_amount, #extras_total, #sub_after').val("");
+				$('#extrasRow, #afterRow').hide();
 				$('#tax').val("");
 				$('#total').val("");
 				$('#deposit').val("");

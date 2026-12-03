@@ -217,13 +217,62 @@ if (isset($tpl['status']))
 				</div>
 				
 				
+				<?php
+				// extras of the saved enquiry (priced as they are now), so the stored subtotal can be shown as original amount + additional charges
+				$pjLbsExtraSum = 0;
+				if (isset($tpl['avail_extra_arr']) && !empty($tpl['avail_extra_arr']))
+				{
+					foreach ($tpl['avail_extra_arr'] as $pjLbsEx)
+					{
+						if (in_array($pjLbsEx['extra_id'], $tpl['extra_id_arr']))
+						{
+							$pjLbsExtraSum += $pjLbsEx['per'] == 'person' ? $pjLbsEx['price'] * (int) $tpl['arr']['passengers'] : $pjLbsEx['price'];
+						}
+					}
+				}
+				$pjLbsDisc = !empty($tpl['arr']['voucher_code']) ? (float) $tpl['arr']['discount'] : 0;
+				?>
 				<p>
-					<label class="title"><?php __('lblSubTotal'); ?></label>
+					<label class="title"><?php __('lblOriginalAmount'); ?></label>
 					<span class="pj-form-field-custom pj-form-field-custom-before">
 						<span class="pj-form-field-before"><abbr class="pj-form-field-icon-text"><?php echo pjUtil::formatCurrencySign(NULL, $tpl['option_arr']['o_currency'], ""); ?></abbr></span>
-						<input type="text" id="sub_total" name="sub_total" class="pj-form-field number w108" value="<?php echo pjSanitize::clean($tpl['arr']['sub_total']); ?>" readonly="readonly"/>
+						<input type="text" id="original_amount" class="pj-form-field number w108" readonly="readonly" value="<?php echo number_format((float) $tpl['arr']['sub_total'] - $pjLbsExtraSum, 2, '.', ''); ?>"/>
 					</span>
 				</p>
+				<p id="extrasRow"<?php echo $pjLbsExtraSum > 0 ? NULL : ' style="display: none;"'; ?>>
+					<label class="title"><?php __('lblAdditionalCharges'); ?></label>
+					<span class="pj-form-field-custom pj-form-field-custom-before">
+						<span class="pj-form-field-before"><abbr class="pj-form-field-icon-text"><?php echo pjUtil::formatCurrencySign(NULL, $tpl['option_arr']['o_currency'], ""); ?></abbr></span>
+						<input type="text" id="extras_total" class="pj-form-field number w108" readonly="readonly" value="<?php echo number_format($pjLbsExtraSum, 2, '.', ''); ?>"/>
+					</span>
+				</p>
+				<?php
+				if (!empty($tpl['arr']['voucher_code']))
+				{
+					$vu = isset($tpl['voucher_usage']) ? $tpl['voucher_usage'] : array();
+					?>
+					<p>
+						<label class="title"><?php __('lblBookingVoucher'); ?></label>
+						<span class="inline_block"><strong><?php echo pjSanitize::html($tpl['arr']['voucher_code']); ?></strong></span>
+					</p>
+					<p>
+						<label class="title"><?php __('lblBookingDiscount'); ?></label>
+						<span class="pj-form-field-custom pj-form-field-custom-before">
+							<span class="pj-form-field-before"><abbr class="pj-form-field-icon-text"><?php echo pjUtil::formatCurrencySign(NULL, $tpl['option_arr']['o_currency'], ""); ?></abbr></span>
+							<input type="text" id="discount" name="discount" class="pj-form-field number w108" value="<?php echo pjSanitize::clean($tpl['arr']['discount']); ?>" readonly="readonly"<?php echo !empty($vu) ? ' data-vtype="' . pjSanitize::html($vu['discount_type']) . '" data-vvalue="' . pjSanitize::html($vu['discount_value']) . '"' : NULL; ?>/>
+						</span>
+					</p>
+					<?php
+				}
+				?>
+				<p id="afterRow"<?php echo $pjLbsDisc > 0 ? NULL : ' style="display: none;"'; ?>>
+					<label class="title"><?php __('lblSubtotalAfterDiscount'); ?></label>
+					<span class="pj-form-field-custom pj-form-field-custom-before">
+						<span class="pj-form-field-before"><abbr class="pj-form-field-icon-text"><?php echo pjUtil::formatCurrencySign(NULL, $tpl['option_arr']['o_currency'], ""); ?></abbr></span>
+						<input type="text" id="sub_after" class="pj-form-field number w108" readonly="readonly" value="<?php echo number_format((float) $tpl['arr']['sub_total'] - $pjLbsDisc, 2, '.', ''); ?>"/>
+					</span>
+				</p>
+				<input type="hidden" id="sub_total" name="sub_total" value="<?php echo pjSanitize::clean($tpl['arr']['sub_total']); ?>"/>
 				<p>
 					<label class="title"><?php __('lblTax'); ?></label>
 					<span class="pj-form-field-custom pj-form-field-custom-before">

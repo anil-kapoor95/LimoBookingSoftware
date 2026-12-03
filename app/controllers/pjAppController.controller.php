@@ -11,6 +11,19 @@ class pjAppController extends pjController
 	/**
 	 * Generate (or return existing) CSRF token for the current session.
 	 */
+	/**
+	 * Cache-busting token: a fresh timestamp (with seconds) per page load, shared by every asset of that request.
+	 */
+	public static function assetVersion()
+	{
+		static $v = null;
+		if ($v === null)
+		{
+			$v = date('YmdHis') . mt_rand(100, 999);
+		}
+		return $v;
+	}
+
 	public static function getCsrfToken()
 	{
 		if (empty($_SESSION['csrf_token']))
@@ -115,9 +128,27 @@ class pjAppController extends pjController
 		pjAppModel::factory()->prepare("SET SESSION time_zone = :offset;")->exec(compact('offset'));
     }
     
+	/**
+	 * Timezones with a half / three-quarter hour offset: seconds from GMT => PHP timezone without daylight saving.
+	 */
+	public static $halfHourZones = array(
+		16200 => 'Asia/Kabul',
+		19800 => 'Asia/Kolkata',
+		20700 => 'Asia/Kathmandu',
+		23400 => 'Asia/Yangon',
+		34200 => 'Australia/Darwin'
+	);
+	
 	public function setTime()
 	{
-		if (isset($this->option_arr['o_timezone']))
+		if (isset($this->option_arr['o_timezone']) && isset(self::$halfHourZones[(int) $this->option_arr['o_timezone']]))
+		{
+			# zones that are not a whole number of hours away from GMT (e.g. India GMT+05:30) have no Etc/GMT name
+			$seconds = (int) $this->option_arr['o_timezone'];
+			pjAppController::setTimezone(self::$halfHourZones[$seconds]);
+			$abs = abs($seconds);
+			pjAppController::setMySQLServerTime(sprintf("%s%d:%02d", $seconds < 0 ? '-' : '+', floor($abs / 3600), ($abs % 3600) / 60));
+		} elseif (isset($this->option_arr['o_timezone']))
 		{
 			$offset = $this->option_arr['o_timezone'] / 3600;
 			if ($offset > 0)
@@ -140,8 +171,36 @@ class pjAppController extends pjController
 		}
 	}
     
+	/**
+	 * Leading/trailing whitespace (spaces, tabs, line breaks, non-breaking and zero-width spaces) is never part of a value.
+	 * Passwords, captcha and tokens are left exactly as typed.
+	 */
+	public static function trimInput(&$arr)
+	{
+		if (!is_array($arr))
+		{
+			return;
+		}
+		foreach ($arr as $k => &$v)
+		{
+			if (is_array($v))
+			{
+				self::trimInput($v);
+			} elseif (is_string($v) && !preg_match('/pass|pwd|captcha|csrf|token/i', (string) $k))
+			{
+				$t = preg_replace('/^[\s\x{00A0}\x{200B}\x{FEFF}]+|[\s\x{00A0}\x{200B}\x{FEFF}]+$/u', '', $v);
+				if ($t !== NULL)
+				{
+					$v = $t;
+				}
+			}
+		}
+		unset($v);
+	}
+	
     public function beforeFilter()
     {
+		self::trimInput($_POST);
 		if (strtoupper(@$_SERVER['REQUEST_METHOD']) === 'POST')
 		{
 			$_csrf_ctrl = isset($_GET['controller']) ? $_GET['controller'] : '';
@@ -368,13 +427,88 @@ class pjAppController extends pjController
 		return !empty($arr) ? (!empty($arr[0]['phone']) ? $arr[0]['phone'] : null) : null;	
 	}
 	
-	public static function calPrice($fleet_id, $service_id, $extra_id_arr, $passengers, $option_arr)
+	/**
+	 * pjUtil::formatDate() rolls 31-02 over into March; this checks the day, month and year the person actually entered.
+	 */
+	public static function isRealDate($date, $format)
+	{
+		foreach (array('.', '-', '/') as $limiter)
+		{
+			if (strpos($format, $limiter) !== FALSE)
+			{
+				$parts = explode($limiter, trim($date));
+				$fmt = array_flip(explode($limiter, $format));
+				if (count($parts) !== 3)
+				{
+					return FALSE;
+				}
+				$m = $parts[isset($fmt['m']) ? $fmt['m'] : (isset($fmt['n']) ? $fmt['n'] : 0)];
+				$d = $parts[isset($fmt['d']) ? $fmt['d'] : (isset($fmt['j']) ? $fmt['j'] : 0)];
+				$y = $parts[isset($fmt['Y']) ? $fmt['Y'] : 0];
+				return ctype_digit($m) && ctype_digit($d) && ctype_digit($y) && checkdate((int) $m, (int) $d, (int) $y);
+			}
+		}
+		return FALSE;
+	}
+	
+	/**
+	 * Pick-up date (Y-m-d) and time (H:i:s) from posted / stored form data, as used to check a voucher's validity.
+	 * Returns array(date|NULL, time|NULL).
+	 */
+	public static function getVoucherDateTime($src, $option_arr)
+	{
+		$date = NULL;
+		$time = NULL;
+		if (is_array($src) && !empty($src['booking_date']) && is_string($src['booking_date']))
+		{
+			$d = pjUtil::formatDate($src['booking_date'], $option_arr['o_date_format']);
+			// a real calendar date only: 31 February must not roll over into March
+			if (!empty($d) && self::isRealDate($src['booking_date'], $option_arr['o_date_format']))
+			{
+				$date = $d;
+			}
+		}
+		if (is_array($src) && !empty($src['booking_time']) && is_string($src['booking_time']) && strtotime($src['booking_time']) !== FALSE)
+		{
+			$time = date('H:i:s', strtotime($src['booking_time']));
+		}
+		return array($date, $time);
+	}
+	
+	/**
+	 * Tax, total and deposit for a subtotal after the voucher discount. One place, so every screen
+	 * (customer, admin create, admin update) calculates the same way.
+	 */
+	public static function priceAfterDiscount($subtotal, $discount, $option_arr)
+	{
+		$subtotal_after = $subtotal - $discount;
+		$tax = $subtotal_after * (float) $option_arr['o_tax_payment'] / 100;
+		$total = $subtotal_after + $tax;
+		$deposit = $total * (float) $option_arr['o_deposit_payment'] / 100;
+		return array('subtotal_after' => $subtotal_after, 'tax' => $tax, 'total' => $total, 'deposit' => $deposit);
+	}
+	
+	/**
+	 * Price of an enquiry.
+	 *
+	 * 'subtotal' is the amount BEFORE the voucher discount; 'discount' is taken off it and tax,
+	 * total and deposit are calculated on the discounted amount. Without a voucher the result is
+	 * exactly what it was before (discount = 0).
+	 *
+	 * @param string|null $voucher_code Voucher code typed by the customer
+	 * @param string|null $date         Pick-up date, Y-m-d (voucher validity)
+	 * @param string|null $time         Pick-up time, H:i:s (voucher validity)
+	 */
+	public static function calPrice($fleet_id, $service_id, $extra_id_arr, $passengers, $option_arr, $voucher_code=NULL, $date=NULL, $time=NULL)
 	{
 		$subtotal = 0;
 		$tax = 0;
 		$total = 0;
 		$deposit = 0;
 		$extra = 0;
+		
+		// the number of passengers comes from the browser: a negative or non-numeric value must never lower the price
+		$passengers = max(1, (int) $passengers);
 		
 		$service_arr = pjServiceModel::factory()->find($service_id)->getData();
 		$subtotal += $service_arr['price'];
@@ -401,11 +535,35 @@ class pjAppController extends pjController
 				}
 			}
 		}
-		$tax = $subtotal * (float) $option_arr['o_tax_payment'] / 100;
-		$total = $subtotal + $tax;
-		$deposit = $total * (float) $option_arr['o_deposit_payment'] / 100;
 		
-		return compact('subtotal', 'tax', 'total', 'deposit', 'extra');
+		$discount = 0;
+		$voucher_id = 0;
+		$voucher_applied = NULL;
+		$voucher_type = NULL;
+		$voucher_value = 0;
+		$voucher_status = NULL;
+		if ($voucher_code !== NULL && pjVoucherModel::normalize($voucher_code) !== '')
+		{
+			$check = pjVoucherModel::check($voucher_code, $fleet_id, $date, $time);
+			if ($check['status'] == 'OK')
+			{
+				$discount = pjVoucherModel::discountFor($check['voucher'], $subtotal);
+				$voucher_id = (int) $check['voucher']['id'];
+				$voucher_applied = $check['voucher']['code'];
+				$voucher_type = $check['voucher']['type'];
+				$voucher_value = $check['voucher']['discount'];
+				$voucher_status = 'OK';
+			} else {
+				$voucher_status = $check['error'];
+			}
+		}
+		$after = self::priceAfterDiscount($subtotal, $discount, $option_arr);
+		$subtotal_after = $after['subtotal_after'];
+		$tax = $after['tax'];
+		$total = $after['total'];
+		$deposit = $after['deposit'];
+		
+		return compact('subtotal', 'tax', 'total', 'deposit', 'extra', 'discount', 'subtotal_after', 'voucher_id', 'voucher_applied', 'voucher_type', 'voucher_value', 'voucher_status');
 	}
 	
 	public function getTokens($option_arr, $booking_arr, $salt, $locale_id)
@@ -442,6 +600,8 @@ class pjAppController extends pjController
 		$tax = pjUtil::formatCurrencySign($booking_arr['tax'], $option_arr['o_currency']);
 		$total = pjUtil::formatCurrencySign($booking_arr['total'], $option_arr['o_currency']);
 		$deposit = pjUtil::formatCurrencySign($booking_arr['deposit'], $option_arr['o_currency']);
+		$voucher_code = !empty($booking_arr['voucher_code']) ? pjSanitize::html($booking_arr['voucher_code']) : NULL;
+		$voucher_discount = !empty($booking_arr['discount']) && (float) $booking_arr['discount'] > 0 ? pjUtil::formatCurrencySign($booking_arr['discount'], $option_arr['o_currency']) : NULL;
 		
 		$booking_date = NULL;
 		if (isset($booking_arr['booking_date']) && !empty($booking_arr['booking_date']))
@@ -498,7 +658,7 @@ class pjAppController extends pjController
 			'{Company}', '{CCType}', '{CCNum}', '{CCExp}','{CCSec}', '{PaymentMethod}', 
 			'{UniqueID}', '{DateTime}', '{From}', '{To}', '{Fleet}', '{Service}', '{Passengers}', '{ReasonForHire}', '{Extras}',
 			'{SubTotal}', '{Tax}', '{Total}', '{Deposit}', '{Notes}',
-			'{CancelURL}');
+			'{CancelURL}', '{VoucherCode}', '{Discount}');
 		$replace = array(
 			$title, $first_name, $last_name, $email, $phone, $country,
 			$booking_arr['c_city'], $booking_arr['c_state'], $booking_arr['c_zip'], $booking_arr['c_address'],
@@ -506,7 +666,7 @@ class pjAppController extends pjController
 		    $booking_arr['c_company'], @$booking_arr['cc_type'], @$booking_arr['cc_num'], (@$booking_arr['payment_method'] == 'creditcard' ? $cc_exp : NULL), @$booking_arr['cc_code'], @$booking_arr['payment_method'], 
 			@$booking_arr['uuid'], $booking_date, @$booking_arr['pickup_address'], @$booking_arr['return_address'], @$booking_arr['fleet'], @$booking_arr['service'], @$booking_arr['passengers'], @$booking_arr['reason'],$extras,
 			@$sub_total, @$tax, @$total, @$deposit, @$booking_arr['c_notes'],
-			$cancelURL);
+			$cancelURL, $voucher_code, $voucher_discount);
 
 		return compact('search', 'replace');
 	}

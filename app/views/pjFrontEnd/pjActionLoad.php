@@ -238,9 +238,10 @@ var pjQ = pjQ || {},
 	<?php
 	$dm = new pjDependencyManager(PJ_INSTALL_PATH, PJ_THIRD_PARTY_PATH);
 	$dm->load(PJ_CONFIG_PATH . 'dependencies.php')->resolve();
+	$_pj_v = pjAppController::assetVersion();
 	$api_key = isset($tpl['option_arr']['o_google_api_key']) && !empty($tpl['option_arr']['o_google_api_key']) ? '&key=' . $tpl['option_arr']['o_google_api_key'] : '';
 	?>
-	loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('storage_polyfill'); ?>storagePolyfill.min.js", function () {
+	loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('storage_polyfill'); ?>storagePolyfill.min.js?v=<?php echo $_pj_v; ?>", function () {
 		if (isSafari) {
 			createSessionId();
 			options.session_id = getSessionId();
@@ -248,12 +249,12 @@ var pjQ = pjQ || {},
 			options.session_id = "";
 		}
 		loadScript("//maps.googleapis.com/maps/api/js?libraries=places<?php echo $api_key;?>", function () {
-			loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('pj_jquery'); ?>pjQuery.min.js", function () {
-				loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('pj_validate'); ?>pjQuery.validate.min.js", function () {
-					loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('pj_bootstrap'); ?>pjQuery.bootstrap.min.js", function () {
-						loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('pj_bootstrap_datetimepicker'); ?>moment-with-locales.min.js", function () {
-							loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('pj_bootstrap_datetimepicker'); ?>pjQuery.bootstrap-datetimepicker.min.js", function () {
-								loadScript("<?php echo PJ_INSTALL_URL . PJ_JS_PATH ?>pjFront.js", function () {
+			loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('pj_jquery'); ?>pjQuery.min.js?v=<?php echo $_pj_v; ?>", function () {
+				loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('pj_validate'); ?>pjQuery.validate.min.js?v=<?php echo $_pj_v; ?>", function () {
+					loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('pj_bootstrap'); ?>pjQuery.bootstrap.min.js?v=<?php echo $_pj_v; ?>", function () {
+						loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('pj_bootstrap_datetimepicker'); ?>moment-with-locales.min.js?v=<?php echo $_pj_v; ?>", function () {
+							loadScript("<?php echo PJ_INSTALL_URL . $dm->getPath('pj_bootstrap_datetimepicker'); ?>pjQuery.bootstrap-datetimepicker.min.js?v=<?php echo $_pj_v; ?>", function () {
+								loadScript("<?php echo PJ_INSTALL_URL . PJ_JS_PATH ?>pjFront.js?v=<?php echo $_pj_v; ?>", function () {
 									LimoBooking = LimoBooking(options);
 								});
 							});

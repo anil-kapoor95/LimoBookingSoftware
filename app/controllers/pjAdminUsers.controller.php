@@ -64,6 +64,14 @@ class pjAdminUsers extends pjAdmin
 		{
 			if (isset($_POST['user_create']))
 			{
+				// name, e-mail and password cannot be empty or only spaces
+				foreach (array('name', 'email', 'password') as $rf)
+				{
+					if (!isset($_POST[$rf]) || preg_replace('/[\s\x{00A0}\x{200B}\x{FEFF}]+/u', '', (string) $_POST[$rf]) === '')
+					{
+						pjUtil::redirect($_SERVER['PHP_SELF'] . "?controller=pjAdminUsers&action=pjActionIndex&err=AU04");
+					}
+				}
 				$data = array();
 				$data['is_active'] = 'T';
 				$data['ip'] = pjUtil::getClientIp();;
@@ -290,6 +298,13 @@ class pjAdminUsers extends pjAdmin
 				
 			if (isset($_POST['user_update']))
 			{
+				foreach (array('name', 'email') as $rf)
+				{
+					if (!isset($_POST[$rf]) || preg_replace('/[\s\x{00A0}\x{200B}\x{FEFF}]+/u', '', (string) $_POST[$rf]) === '')
+					{
+						pjUtil::redirect(PJ_INSTALL_URL . "index.php?controller=pjAdminUsers&action=pjActionIndex&err=AU04");
+					}
+				}
 				pjUserModel::factory()->where('id', $_POST['id'])->limit(1)->modifyAll($_POST);
 				
 				pjUtil::redirect(PJ_INSTALL_URL . "index.php?controller=pjAdminUsers&action=pjActionIndex&err=AU01");

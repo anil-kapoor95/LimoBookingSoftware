@@ -15,6 +15,37 @@ $week_start = isset($tpl['option_arr']['o_week_start']) && in_array((int) $tpl['
 	<form id="pjLbsCheckoutForm_<?php echo $_GET['index'];?>" action="#" method="post" class="pjLbsCheckoutForm">
 		<input type="hidden" name="lbs_checkout" value="1" />
 		<div id="pjLbsCalendarLocale" style="display: none;" data-months="<?php echo implode("_", $months);?>" data-days="<?php echo implode("_", $short_days);?>" data-fday="<?php echo $week_start;?>"></div>
+		<?php
+		if($pjLbsIs11)
+		{
+			$pjLbsImg = NULL;
+			if(isset($tpl['fleet_arr']['thumb_path']) && !empty($tpl['fleet_arr']['thumb_path']) && file_exists(PJ_INSTALL_PATH . $tpl['fleet_arr']['thumb_path']))
+			{
+				$pjLbsImg = PJ_INSTALL_URL . $tpl['fleet_arr']['thumb_path'];
+			}
+			?>
+			<div class="pjLbs-box pjLbs11-sum">
+				<div class="pjLbs11-sum-img">
+					<?php
+					if($pjLbsImg !== NULL){ ?><img src="<?php echo $pjLbsImg;?>" alt="<?php echo pjSanitize::html($tpl['fleet_arr']['fleet']);?>"><?php }
+					else { include dirname(__FILE__) . '/theme11/elements/car.php'; }
+					?>
+				</div>
+				<div class="pjLbs11-sum-main">
+					<h3><?php echo pjSanitize::html($tpl['fleet_arr']['fleet']);?></h3>
+					<p><?php echo pjSanitize::html($tpl['service_arr']['name']);?> &middot; <a href="#" class="pjLbsBtnBack" data-load="loadFleets"><?php __('front_change');?></a></p>
+					<ul class="pjLbs-car-meta">
+						<li><span class="glyphicon glyphicon-user"></span> <strong><?php echo pjSanitize::clean($tpl['fleet_arr']['passengers']);?></strong></li>
+						<li><span class="glyphicon glyphicon-briefcase"></span> <strong><?php echo pjSanitize::clean($tpl['fleet_arr']['luggage']);?></strong></li>
+					</ul>
+				</div>
+				<div class="pjLbs11-sum-price"><?php echo pjUtil::formatCurrencySign($tpl['service_arr']['price'], $tpl['option_arr']['o_currency']);?></div>
+			</div>
+			<div class="pjLbs11-cols">
+			<div class="pjLbs11-left">
+			<?php
+		}else{
+		?>
 		<div class="pjLbs-box">
 			<div class="pjLbs-box-title"><?php echo pjSanitize::html($tpl['fleet_arr']['fleet']);?></div><!-- /.pjLbs-box-title -->
 			<?php
@@ -63,6 +94,90 @@ $week_start = isset($tpl['option_arr']['o_week_start']) && in_array((int) $tpl['
 				
 			</div>
 		</div>
+		<?php } ?>
+		<?php if($pjLbsIs11){ ?>
+		<div class="pjLbs-box pjLbs11-bd">
+			<div class="pjLbs-box-title"><?php __('front_booking_details');?></div>
+			<div class="pjLbs11-bd-grid">
+				<div class="pjLbs11-fld pjLbs11-span2">
+					<label class="control-label"><?php __('front_date_time');?><span class="pjLbs11-req" aria-hidden="true">*</span></label>
+					<div class="pjLbs11-pair">
+						<div class="form-group">
+							<div class="input-group date-pick">
+								<span class="input-group-addon"><span class="glyphicon glyphicon-calendar" aria-hidden="true"></span></span>
+								<input type="text" name="booking_date" value="<?php echo isset($FORM['booking_date']) ? $FORM['booking_date'] : NULL;?>" class="form-control required" readonly="readonly" aria-required="true" data-msg-required="<?php __('front_required_field');?>"/>
+							</div>
+							<div class="help-block with-errors"><ul class="list-unstyled"></ul></div>
+						</div>
+						<div class="form-group">
+							<div class="input-group time-pick">
+								<span class="input-group-addon"><span class="glyphicon glyphicon-time" aria-hidden="true"></span></span>
+								<input type="text" name="booking_time" value="<?php echo isset($FORM['booking_time']) ? $FORM['booking_time'] : NULL;?>" class="form-control required" readonly aria-required="true" data-msg-required="<?php __('front_required_field');?>"/>
+							</div>
+							<div class="help-block with-errors"><ul class="list-unstyled"></ul></div>
+						</div>
+					</div>
+				</div>
+
+				<div class="pjLbs11-fld pjLbs11-span2 pjLbs11-tp">
+				<div class="pjLbs11-fld pjLbs11-trip">
+					<div class="pjLbs11-seg" role="radiogroup">
+						<label><input name="is_single" type="radio" class="pjLbsRadio" value="F"<?php echo isset($FORM['is_single']) ? ($FORM['is_single'] == 'F' ? ' checked="checked"' : NULL ) : ' checked="checked"';?>><span><?php __('front_round_trip');?></span></label>
+						<label><input name="is_single" type="radio" class="pjLbsRadio" value="T"<?php echo isset($FORM['is_single']) ? ($FORM['is_single'] == 'T' ? ' checked="checked"' : NULL ) : NULL;?>><span><?php __('front_one_way');?></span></label>
+					</div>
+				</div>
+				<div class="pjLbs11-fld pjLbs11-pax">
+					<label class="control-label"><?php __('front_passengers');?><span class="pjLbs11-req" aria-hidden="true">*</span></label>
+					<div class="form-group">
+						<div class="btn-group pjLbs-spinner" role="group">
+							<button type="button" class="btn pjLbs-spinner pjLbs-spinner-down">-</button>
+							<input type="text" name="passengers" class="pjLbs-spinner-result required" maxlength="3" value="<?php echo isset($FORM['passengers']) ? $FORM['passengers'] : 1;?>" data-max="<?php echo $tpl['fleet_arr']['passengers'];?>" aria-required="true" data-msg-required="<?php __('front_required_field');?>">
+							<button type="button" class="btn pjLbs-spinner pjLbs-spinner-up">+</button>
+						</div>
+						<div class="help-block with-errors"><ul class="list-unstyled"></ul></div>
+					</div>
+				</div>
+				</div>
+
+				<div class="pjLbs11-fld pjLbs11-span2 form-group">
+					<label id="pjLbsOneWayTitle" class="control-label" style="display:<?php echo isset($FORM['is_single']) ? ($FORM['is_single'] == 'T' ? 'block' : 'none' ) : 'none';?>;"><?php __('front_pickup_address');?><span class="pjLbs11-req" aria-hidden="true">*</span></label>
+					<label id="pjLbsRoundTripTitle" class="control-label" style="display:<?php echo isset($FORM['is_single']) ? ($FORM['is_single'] == 'F' ? 'block' : 'none' ) : 'block';?>;"><?php __('front_pickup_dropoff_location');?><span class="pjLbs11-req" aria-hidden="true">*</span></label>
+					<div class="pjLbs11-inp pjLbs11-inp-pin">
+						<input type="text" id="pickup_address_<?php echo $_GET['index'];?>" name="pickup_address" value="<?php echo isset($FORM['pickup_address']) ? pjSanitize::clean($FORM['pickup_address']) : NULL;?>" class="form-control required" autocomplete="off" aria-required="true" data-msg-required="<?php __('front_required_field');?>">
+					</div>
+					<div class="help-block with-errors"><ul class="list-unstyled"></ul></div>
+				</div>
+
+				<div class="pjLbs11-fld pjLbs11-span2 form-group pjLbsDestinationBox" style="display: <?php echo isset($FORM['is_single']) ? ($FORM['is_single'] == 'T' ? 'block' : 'none' ) : 'none';?>">
+					<label class="control-label"><?php __('front_dropoff_location');?><span class="pjLbs11-req" aria-hidden="true">*</span></label>
+					<div class="pjLbs11-inp pjLbs11-inp-pin">
+						<input type="text" id="return_address_<?php echo $_GET['index'];?>" name="return_address" value="<?php echo isset($FORM['return_address']) ? pjSanitize::clean($FORM['return_address']) : NULL;?>" class="form-control<?php echo isset($FORM['is_single']) ? ($FORM['is_single'] == 'T' ? ' required' : '' ) : ' required';?>" autocomplete="off" data-msg-required="<?php __('front_required_field');?>">
+					</div>
+					<div class="help-block with-errors"><ul class="list-unstyled"></ul></div>
+				</div>
+
+				<?php if(isset($tpl['reason_arr']) && !empty($tpl['reason_arr'])){ ?>
+				<div class="pjLbs11-fld pjLbs11-span2">
+					<label class="control-label"><?php __('front_reason_for_hire');?><span class="pjLbs11-req" aria-hidden="true">*</span></label>
+					<div class="form-group">
+						<select name="reason_id" class="form-control required" aria-required="true" data-msg-required="<?php __('front_required_field');?>">
+							<option value="">-- <?php __('front_choose')?> --</option>
+							<?php foreach($tpl['reason_arr'] as $k => $v){ ?><option value="<?php echo $v['id'];?>"<?php echo isset($FORM['reason_id']) ? ($FORM['reason_id'] == $v['id'] ? ' selected="selected"' : NULL) : NULL;?>><?php echo pjSanitize::html($v['name']);?></option><?php } ?>
+						</select>
+						<div class="help-block with-errors"><ul class="list-unstyled"></ul></div>
+					</div>
+				</div>
+				<?php } ?>
+				<?php if (in_array($tpl['option_arr']['o_bf_include_notes'], array(2, 3))){ ?>
+				<div class="pjLbs11-fld pjLbs11-span2 form-group">
+					<label class="control-label"><?php __('front_notes');?><?php if($tpl['option_arr']['o_bf_include_notes'] == 3){ ?><span class="pjLbs11-req" aria-hidden="true">*</span><?php } ?></label>
+					<textarea name="c_notes" class="form-control<?php echo ($tpl['option_arr']['o_bf_include_notes'] == 3) ? ' required' : NULL; ?>" cols="30" rows="3" data-msg-required="<?php __('front_required_field');?>"><?php echo isset($FORM['c_notes']) ? pjSanitize::clean($FORM['c_notes']) : null;?></textarea>
+					<div class="help-block with-errors"><ul class="list-unstyled"></ul></div>
+				</div>
+				<?php } ?>
+			</div>
+		</div>
+		<?php } else { ?>
 		<div class="pjLbs-box">
 			<div class="pjLbs-box-title"><?php __('front_booking_details');?></div><!-- /.pjLbs-box-title -->
 
@@ -193,11 +308,15 @@ $week_start = isset($tpl['option_arr']['o_week_start']) && in_array((int) $tpl['
 				
 			</div><!-- /.row -->
 		</div><!-- /.pjLbs-car -->
+		<?php } ?>
 
+		<?php if(!$pjLbsIs11){ ?>
 		<div class="row">
 			<div class="col-sm-6 col-xs-12">
+		<?php } ?>
 				<div class="pjLbs-box">
 					<div class="pjLbs-box-title"><?php __('front_personal_details');?></div><!-- /.pjLbs-box-title -->
+					<?php if($pjLbsIs11){ ?><div class="pjLbs11-pgrid"><?php } ?>
 					<?php
 					if(!$controller->isFrontLogged())
 					{
@@ -363,6 +482,24 @@ $week_start = isset($tpl['option_arr']['o_week_start']) && in_array((int) $tpl['
 						<div class="form-group">
 							<label><?php __('front_payment_medthod'); ?></label>
 							
+							<?php
+							if($pjLbsIs11)
+							{
+								?>
+								<div class="pjLbs11-pay">
+									<?php
+									foreach (__('payment_methods', true, false) as $k => $v)
+									{
+										if($tpl['option_arr']['o_allow_' . $k] == 'Yes')
+										{
+											?><button type="button" class="pjLbs11PayTile<?php echo isset($FORM['payment_method']) && $FORM['payment_method'] == $k ? ' on' : NULL;?>" data-value="<?php echo $k;?>"><i></i><?php echo $v;?></button><?php
+										}
+									}
+									?>
+								</div>
+								<?php
+							}
+							?>
 							<select id="trPaymentMethod_<?php echo $_GET['index'];?>" name="payment_method" class="form-control required" data-msg-required="<?php __('front_required_field');?>">
 								<option value="">----</option>
 								<?php
@@ -476,10 +613,16 @@ $week_start = isset($tpl['option_arr']['o_week_start']) && in_array((int) $tpl['
 						</div>
 						<div class="help-block with-errors"><ul class="list-unstyled"></ul></div>
 					</div><!-- /.form-group -->
+					<?php if($pjLbsIs11){ ?></div><!-- /.pjLbs11-pgrid --><?php } ?>
 				</div><!-- /.pjLbs-car -->							
+		<?php if($pjLbsIs11){ ?>
+			</div><!-- /.pjLbs11-left -->
+			<div class="pjLbs11-right">
+		<?php }else{ ?>
 			</div><!-- /.col-sm-6 -->
 
 			<div class="col-sm-6 col-xs-12">
+		<?php } ?>
 				<?php
 				if(in_array($tpl['option_arr']['o_bf_include_airline_company'], array(2, 3)) || 
 				   in_array($tpl['option_arr']['o_bf_include_flight_number'], array(2, 3)) ||
@@ -567,8 +710,13 @@ $week_start = isset($tpl['option_arr']['o_week_start']) && in_array((int) $tpl['
 					include_once dirname(__FILE__) . '/pjActionGetPrices.php';
 					?>
 				</div>
+		<?php if($pjLbsIs11){ ?>
+			</div><!-- /.pjLbs11-right -->
+			</div><!-- /.pjLbs11-cols -->
+		<?php }else{ ?>
 			</div><!-- /.col-sm-6 -->
 		</div><!-- /.row -->
+		<?php } ?>
 
 		<div class="pjLbs-body-actions">
 			<div class="row">
@@ -581,5 +729,16 @@ $week_start = isset($tpl['option_arr']['o_week_start']) && in_array((int) $tpl['
 				</div><!-- /.col-sm-3 -->
 			</div><!-- /.row -->
 		</div><!-- /.pjLbs-body-actions -->
+		<?php
+		if($pjLbsIs11)
+		{
+			?>
+			<div class="pjLbs11-mbar">
+				<div><small><?php __('front_total');?></small><b class="pjLbs11MbarTotal"><?php echo pjUtil::formatCurrencySign(number_format($tpl['price_arr']['total'], 2), $tpl['option_arr']['o_currency']);?></b></div>
+				<input type="submit" value="<?php __('front_btn_preview');?>" class="btn btn-primary">
+			</div>
+			<?php
+		}
+		?>
 	</form>
 </div><!-- /.pjLbs-body -->

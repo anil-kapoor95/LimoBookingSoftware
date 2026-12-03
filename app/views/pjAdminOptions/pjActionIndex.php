@@ -41,7 +41,7 @@ if (isset($tpl['status']))
 				<?php
 				for ($i = 0; $i < $count; $i++)
 				{
-					if ($tpl['arr'][$i]['tab_id'] != 1 || (int) $tpl['arr'][$i]['is_visible'] === 0 || in_array($tpl['arr'][$i]['key'], array('o_mileage'))) continue;
+					if ($tpl['arr'][$i]['tab_id'] != 1 || (int) $tpl['arr'][$i]['is_visible'] === 0 || in_array($tpl['arr'][$i]['key'], array('o_mileage', 'o_send_email', 'o_smtp_host', 'o_smtp_port', 'o_smtp_user', 'o_smtp_pass'))) continue;
 					$rowClass = NULL;
 					$rowStyle = NULL;
 					if (in_array($tpl['arr'][$i]['key'], array('o_smtp_host', 'o_smtp_port', 'o_smtp_user', 'o_smtp_pass')))

@@ -315,6 +315,10 @@ class pjAdminBookings extends pjAdmin
 					$time = pjUtil::formatTime($time, $this->option_arr['o_time_format']);
 				}
 				
+				// the voucher is decided here, from the code alone: posted discount/voucher ids are never trusted
+				$v_code_posted = isset($_POST['voucher_code']) && is_string($_POST['voucher_code']) ? $_POST['voucher_code'] : '';
+				unset($_POST['voucher_code'], $_POST['voucher_id'], $_POST['discount']);
+				
 				$data = array();
 				$data['uuid'] = pjUtil::uuid();
 				$data['ip'] = pjUtil::getClientIp();
@@ -353,10 +357,45 @@ class pjAdminBookings extends pjAdmin
 					}
 				}
 				
+				$v_price = NULL;
+				if (pjVoucherModel::normalize($v_code_posted) !== '' && !empty($_POST['fleet_id']) && !empty($_POST['service_id']) && pjAppController::isRealDate($date, $this->option_arr['o_date_format']))
+				{
+					$v_extra = isset($_POST['extra_id']) && is_array($_POST['extra_id']) ? array_values($_POST['extra_id']) : array();
+					$v_price = pjAppController::calPrice((int) $_POST['fleet_id'], (int) $_POST['service_id'], $v_extra, isset($_POST['passengers']) ? $_POST['passengers'] : 1, $this->option_arr, $v_code_posted, substr($data['booking_date'], 0, 10), substr($data['booking_date'], 11, 8));
+					if ($v_price['voucher_status'] == 'OK')
+					{
+						$data['sub_total'] = round($v_price['subtotal'], 2);
+						$data['discount'] = round($v_price['discount'], 2);
+						$data['tax'] = round($v_price['tax'], 2);
+						$data['total'] = round($v_price['total'], 2);
+						$data['deposit'] = round($v_price['deposit'], 2);
+						$data['voucher_id'] = $v_price['voucher_id'];
+						$data['voucher_code'] = $v_price['voucher_applied'];
+					} else {
+						$v_price = NULL;
+					}
+				}
+				
 				$id = pjBookingModel::factory(array_merge($_POST, $data))->insert()->getInsertId();
 				
 				if ($id !== false && (int) $id > 0)
 				{
+					if ($v_price !== NULL)
+					{
+						pjVoucherUsageModel::factory()->setAttributes(array(
+							'voucher_id' => $v_price['voucher_id'],
+							'booking_id' => $id,
+							'voucher_code' => $v_price['voucher_applied'],
+							'discount_type' => $v_price['voucher_type'],
+							'discount_value' => $v_price['voucher_value'],
+							'discount_amount' => $v_price['discount'],
+							'subtotal_before' => $v_price['subtotal'],
+							'currency' => $this->option_arr['o_currency'],
+							'client_email' => !empty($_POST['c_email']) ? $_POST['c_email'] : ':NULL',
+							'ip' => pjUtil::getClientIp()
+						))->insert();
+					}
+					
 					$pjBookingExtraModel = pjBookingExtraModel::factory();
 					if (isset($_POST['extra_id']) && is_array($_POST['extra_id']) && count($_POST['extra_id']) > 0)
 					{
@@ -453,6 +492,17 @@ class pjAdminBookings extends pjAdmin
 				}
 				unset($_POST['booking_date']);
 				
+				// the voucher on an enquiry is set by the customer, never by this form; only its discount amount follows the price
+				unset($_POST['voucher_id'], $_POST['voucher_code']);
+				if (!empty($arr['voucher_code']))
+				{
+					$v_sub = isset($_POST['sub_total']) ? (float) $_POST['sub_total'] : (float) $arr['sub_total'];
+					$v_disc = isset($_POST['discount']) ? (float) $_POST['discount'] : (float) $arr['discount'];
+					$data['discount'] = round(max(0, min($v_disc, $v_sub)), 2);
+				} else {
+					unset($_POST['discount']);
+				}
+				
 				$data['ip'] = pjUtil::getClientIp();
 				$data['booking_date'] = pjUtil::formatDate($date, $this->option_arr['o_date_format']) . ' ' . $time;
 				if($_POST['is_single'] == 'F')
@@ -527,6 +577,13 @@ class pjAdminBookings extends pjAdmin
 						
 				$this->set('country_arr', $country_arr);
 				$this->set('arr', $arr);
+				
+				if (!empty($arr['voucher_code']))
+				{
+					// the voucher as it was when the customer used it
+					$usage_arr = pjVoucherUsageModel::factory()->where('t1.booking_id', $arr['id'])->orderBy('t1.id DESC')->limit(1)->findAll()->getData();
+					$this->set('voucher_usage', !empty($usage_arr) ? $usage_arr[0] : array());
+				}
 				
 				$client_arr = pjClientModel::factory()->select('t1.*')->orderBy('`fname` ASC')->findAll()->getData();
 				$this->set('client_arr', $client_arr);
@@ -621,6 +678,47 @@ class pjAdminBookings extends pjAdmin
 				$this->set('service_arr', $service_arr);
 			}
 		}
+	}
+
+	public function pjActionCheckVoucher()
+	{
+		$this->setAjax(true);
+		
+		if ($this->isXHR() && ($this->isAdmin() || $this->isEditor()))
+		{
+			$code = isset($_POST['voucher_code']) && is_string($_POST['voucher_code']) ? $_POST['voucher_code'] : '';
+			$fleet_id = isset($_POST['fleet_id']) ? (int) $_POST['fleet_id'] : 0;
+			$service_id = isset($_POST['service_id']) ? (int) $_POST['service_id'] : 0;
+			if (pjVoucherModel::normalize($code) === '')
+			{
+				pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 'empty', 'text' => __('lblAdmVoucherErrEmpty', true)));
+			}
+			if ($fleet_id <= 0 || $service_id <= 0)
+			{
+				pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 'select', 'text' => __('lblAdmVoucherErrSelect', true)));
+			}
+			$dt = pjAppController::getVoucherDateTime(array(
+				'booking_date' => isset($_POST['booking_date_only']) ? $_POST['booking_date_only'] : '',
+				'booking_time' => isset($_POST['booking_time_only']) ? $_POST['booking_time_only'] : ''
+			), $this->option_arr);
+			$extra = isset($_POST['extra_id']) && is_array($_POST['extra_id']) ? array_values($_POST['extra_id']) : array();
+			$price = pjAppController::calPrice($fleet_id, $service_id, $extra, isset($_POST['passengers']) ? $_POST['passengers'] : 1, $this->option_arr, $code, $dt[0], $dt[1]);
+			if ($price['voucher_status'] == 'OK')
+			{
+				pjAppController::jsonResponse(array(
+					'status' => 'OK',
+					'code' => $price['voucher_applied'],
+					'type' => $price['voucher_type'],
+					'value' => $price['voucher_value'],
+					'discount' => round($price['discount'], 2),
+					'text' => str_replace('%s', pjUtil::formatCurrencySign(number_format($price['discount'], 2), $this->option_arr['o_currency']), __('lblAdmVoucherSaved', true))
+				));
+			}
+			$map = array('empty' => 'lblAdmVoucherErrEmpty', 'invalid' => 'lblAdmVoucherErrInvalid', 'notfound' => 'lblAdmVoucherErrNotFound', 'expired' => 'lblAdmVoucherErrExpired', 'fleet' => 'lblAdmVoucherErrFleet', 'date' => 'lblAdmVoucherErrDate');
+			$key = isset($map[$price['voucher_status']]) ? $map[$price['voucher_status']] : 'lblAdmVoucherErrInvalid';
+			pjAppController::jsonResponse(array('status' => 'ERR', 'code' => $price['voucher_status'], 'text' => __($key, true)));
+		}
+		exit;
 	}
 
 	public function pjActionGetExtras()

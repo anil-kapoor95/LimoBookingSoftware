@@ -116,12 +116,43 @@ if (isset($tpl['status']))
 					
 				</div>
 				<p>
-					<label class="title"><?php __('lblSubTotal'); ?></label>
-					<span class="pj-form-field-custom pj-form-field-custom-before">
-						<span class="pj-form-field-before"><abbr class="pj-form-field-icon-text"><?php echo pjUtil::formatCurrencySign(NULL, $tpl['option_arr']['o_currency'], ""); ?></abbr></span>
-						<input type="text" id="sub_total" name="sub_total" class="pj-form-field number w108" readonly="readonly"/>
+					<label class="title"><?php __('lblBookingVoucher'); ?></label>
+					<span class="inline-block">
+						<input type="text" id="voucher_code" name="voucher_code" class="pj-form-field w150" maxlength="50" autocomplete="off"/>
+						<input type="button" id="btnVoucherApply" class="pj-button" value="<?php __('lblAdmVoucherApply'); ?>"/>
+						<input type="button" id="btnVoucherRemove" class="pj-button" value="<?php __('lblAdmVoucherRemove'); ?>" style="display: none;"/>
+						<span class="block" id="voucherMsg"></span>
 					</span>
 				</p>
+				<p>
+					<label class="title"><?php __('lblOriginalAmount'); ?></label>
+					<span class="pj-form-field-custom pj-form-field-custom-before">
+						<span class="pj-form-field-before"><abbr class="pj-form-field-icon-text"><?php echo pjUtil::formatCurrencySign(NULL, $tpl['option_arr']['o_currency'], ""); ?></abbr></span>
+						<input type="text" id="original_amount" class="pj-form-field number w108" readonly="readonly"/>
+					</span>
+				</p>
+				<p id="extrasRow" style="display: none;">
+					<label class="title"><?php __('lblAdditionalCharges'); ?></label>
+					<span class="pj-form-field-custom pj-form-field-custom-before">
+						<span class="pj-form-field-before"><abbr class="pj-form-field-icon-text"><?php echo pjUtil::formatCurrencySign(NULL, $tpl['option_arr']['o_currency'], ""); ?></abbr></span>
+						<input type="text" id="extras_total" class="pj-form-field number w108" readonly="readonly"/>
+					</span>
+				</p>
+				<p id="discountRow" style="display: none;">
+					<label class="title"><?php __('lblBookingDiscount'); ?></label>
+					<span class="pj-form-field-custom pj-form-field-custom-before">
+						<span class="pj-form-field-before"><abbr class="pj-form-field-icon-text"><?php echo pjUtil::formatCurrencySign(NULL, $tpl['option_arr']['o_currency'], ""); ?></abbr></span>
+						<input type="text" id="discount" name="discount" class="pj-form-field number w108" value="0.00" readonly="readonly"/>
+					</span>
+				</p>
+				<p id="afterRow" style="display: none;">
+					<label class="title"><?php __('lblSubtotalAfterDiscount'); ?></label>
+					<span class="pj-form-field-custom pj-form-field-custom-before">
+						<span class="pj-form-field-before"><abbr class="pj-form-field-icon-text"><?php echo pjUtil::formatCurrencySign(NULL, $tpl['option_arr']['o_currency'], ""); ?></abbr></span>
+						<input type="text" id="sub_after" class="pj-form-field number w108" readonly="readonly"/>
+					</span>
+				</p>
+				<input type="hidden" id="sub_total" name="sub_total" value=""/>
 				<p>
 					<label class="title"><?php __('lblTax'); ?></label>
 					<span class="pj-form-field-custom pj-form-field-custom-before">
@@ -486,6 +517,8 @@ if (isset($tpl['status']))
 	myLabel.maximum = '<?php echo __('lblMaximum', true, false)?>';
 	myLabel.positive_number = "<?php __('lblPositiveNumber'); ?>";
 	myLabel.max_number = "<?php __('lblMaxNumber'); ?>";
+	myLabel.voucher_removed = "<?php echo pjSanitize::clean(__('lblAdmVoucherRemoved', true, false)); ?>";
+	myLabel.voucher_unapplied = "<?php echo pjSanitize::clean(__('lblAdmVoucherErrUnapplied', true, false)); ?>";
 	myLabel.loader = '<img src="<?php echo PJ_IMG_PATH;?>backend/pj-preloader.gif" />';
 	</script>
 	<?php

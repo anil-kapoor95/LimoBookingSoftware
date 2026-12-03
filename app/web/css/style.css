@@ -183,3 +183,27 @@ html[dir="rtl"] #pjWrapper .text-right { text-align: left; }
 
 	#pjWrapper .pjLbs-extras em { font-size: 16px; }
 }
+/* address suggestions (Places API New) */
+#pjWrapper .pjLbs-pac { position: absolute; left: 0; right: 0; top: 100%; z-index: 50; margin: -10px 0 0; padding: 4px 0; list-style: none; background: #fff; border: 1px solid rgba(0,0,0,.15); border-radius: 4px; box-shadow: 0 6px 16px rgba(0,0,0,.15); max-height: 260px; overflow-y: auto; }
+#pjWrapper .pjLbs-pac li { padding: 8px 12px; font-size: 14px; line-height: 1.35; cursor: pointer; color: #333; }
+#pjWrapper .pjLbs-pac li:hover, #pjWrapper .pjLbs-pac li.on { background: #f0f0f0; }
+
+/*** Voucher / promo code (Themes 1-10) ***/
+#pjWrapper .pjLbs-voucher { padding: 12px 0 14px; border-bottom: 1px solid rgba(0,0,0,0.1); }
+#pjWrapper .pjLbs-voucher-label { display: block; font-size: 14px; line-height: 20px; font-weight: bold; text-transform: uppercase; margin: 0 0 6px; }
+#pjWrapper .pjLbs-voucher .form-control { height: 42px; text-transform: uppercase; }
+#pjWrapper .pjLbs-voucher .input-group-btn .btn { height: 42px; padding: 0 22px; text-transform: uppercase; font-weight: bold; }
+#pjWrapper .pjLbs-voucher .form-control.pjLbsErr { border-color: #a94442; }
+#pjWrapper .pjLbs-voucher-notice { display: block; font-size: 14px; line-height: 20px; font-weight: normal; margin-top: 6px; text-transform: none; }
+#pjWrapper .pjLbs-voucher-notice.pjLbsOk { color: #3c763d; margin-top: 0; }
+#pjWrapper .pjLbs-voucher-notice.pjLbsErr { color: #a94442; }
+#pjWrapper .pjLbs-voucher-applied { padding: 6px 0 0; border-bottom: 0; }
+#pjWrapper .pjLbs-subtotal p.pjLbs-discount { color: #3c763d; }
+#pjWrapper .pjLbs-discount a.pjLbsBtnRemoveVoucher { color: #a94442; margin-left: 8px; text-decoration: none; font-weight: bold; }
+html[dir="rtl"] #pjWrapper .pjLbs-discount a.pjLbsBtnRemoveVoucher { margin-left: 0; margin-right: 8px; }
+@media (max-width: 767px) {
+	#pjWrapper .pjLbs-voucher .input-group { display: block; }
+	#pjWrapper .pjLbs-voucher .input-group .form-control { display: block; width: 100%; float: none; border-radius: 4px; }
+	#pjWrapper .pjLbs-voucher .input-group-btn { display: block; width: 100%; margin-top: 8px; }
+	#pjWrapper .pjLbs-voucher .input-group-btn .btn { width: 100%; border-radius: 4px; }
+}

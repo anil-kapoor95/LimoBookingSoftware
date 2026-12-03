@@ -1,7 +1,8 @@
 <?php
 include_once dirname(__FILE__) . '/elements/header.php'; 
 ?>
-<div class="pjLbs-body">
+<div class="pjLbs-body<?php echo $pjLbsIs11 ? ' pjLbs11-doneWrap' : NULL;?>">
+	<?php if($pjLbsIs11){ ?><div class="pjLbs-box pjLbs11-done"><div class="pjLbs11-tick"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><?php } ?>
 	<div class="row">
 		<div class="col-sm-12 text-center">
 			<?php
@@ -43,4 +44,5 @@ include_once dirname(__FILE__) . '/elements/header.php';
 			?>
 		</div>
 	</div>
+	<?php if($pjLbsIs11){ ?></div><?php } ?>
 </div>

@@ -99,3 +99,42 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 		};
 	});
 })(jQuery_1_8_2);
+
+/* No leading/trailing whitespace in any admin text field (passwords are left alone). */
+(function () {
+	if (typeof jQuery === 'undefined') { return; }
+	var re = /^[\s\u00A0\u200B\uFEFF]+|[\s\u00A0\u200B\uFEFF]+$/g;
+	function clean(el) {
+		var t = (el.type || '').toLowerCase();
+		if (el.readOnly || el.disabled || !(el.tagName === 'TEXTAREA' || t === 'text' || t === 'email' || t === 'tel' || t === 'search' || t === 'url' || t === '')) { return; }
+		if (el.tagName === 'TEXTAREA' && el.style.display === 'none') { return; }
+		var v = el.value;
+		if (typeof v === 'string') {
+			var c = v.replace(re, '');
+			if (c !== v) { el.value = c; }
+		}
+	}
+	jQuery(document).on('change blur', 'input, textarea', function () { clean(this); });
+	document.addEventListener('submit', function (e) {
+		var f = e.target;
+		if (f && f.querySelectorAll) {
+			var els = f.querySelectorAll('input, textarea');
+			for (var i = 0; i < els.length; i++) { clean(els[i]); }
+		}
+	}, true);
+})();
+
+/* a required field holding only spaces counts as empty (jquery.validate 1.14 only checks the length) */
+function pjLbsPatchRequired($) {
+	if (!$ || !$.validator || $.validator.methods.required.pjTrim) { return; }
+	var orig = $.validator.methods.required;
+	$.validator.methods.required = function (value, element, param) {
+		var t = (element.type || '').toLowerCase();
+		if (typeof value === 'string' && element.nodeName.toLowerCase() !== 'select' && t !== 'checkbox' && t !== 'radio') {
+			value = value.replace(/^[\s\u00A0\u200B\uFEFF]+|[\s\u00A0\u200B\uFEFF]+$/g, '');
+		}
+		return orig.call(this, value, element, param);
+	};
+	$.validator.methods.required.pjTrim = true;
+}
+jQuery(function () { pjLbsPatchRequired(window.jQuery); pjLbsPatchRequired(window.jQuery_1_8_2); });

@@ -66,6 +66,7 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 				url: 'index.php?controller=pjAdminOptions&action=pjActionUpdateTheme&theme=' + theme,
 				success: function (data) {
 					$('.theme-holder').html(data);
+					$('#t11DesignFieldset').toggle($('#theme_image_11').hasClass('active'));
 					$('.pj-loader').css('display', 'none');
 				}
 			});
@@ -111,6 +112,63 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 			   ],
 			   toolbar: "insertfile undo redo | styleselect | bold italic | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | l      ink image | print preview media fullpage | forecolor backcolor emoticons"
 			 });
+		}
+
+		/* Theme 11: "Customize design" panel */
+		if ($("#t11Admin").length) {
+			var $t11 = $("#t11Admin"),
+				t11Presets = $t11.data("presets"),
+				t11Shapes = $t11.data("shapes"),
+				t11Fonts = $t11.data("fonts"),
+				t11Vars = $t11.data("vars"),
+				t11Pal = $t11.find(".t11-pal-btn.on").data("pal") || "custom",
+				$t11Live = $("#t11Live");
+			function t11Refresh() {
+				$t11.find("[data-c]").each(function () {
+					var $i = $(this), key = $i.data("c");
+					$i.closest(".t11-color").find("code").text($i.val().toUpperCase());
+					if (t11Vars[key]) { $t11Live[0].style.setProperty(t11Vars[key], $i.val()); }
+				});
+				var shape = t11Shapes[$t11.find('input[name="t11_shape"]:checked').val()] || t11Shapes.soft,
+					font = $t11.find('input[name="t11_font"]:checked').val();
+				$t11Live[0].style.setProperty("--r", shape[0]);
+				$t11Live[0].style.setProperty("--ri", shape[1]);
+				$t11Live[0].style.setProperty("--rb", shape[2]);
+				$t11Live[0].style.setProperty("--bw", $t11.find('input[name="t11_bw"]:checked').val());
+				$t11Live[0].style.setProperty("--font", t11Fonts[font] || "Poppins");
+				$t11.find(".t11-font, .t11-seg label").each(function () {
+					$(this).toggleClass("on", $(this).find("input").prop("checked"));
+				});
+			}
+			t11Refresh();
+			$t11.on("click", ".t11-pal-btn", function () {
+				var key = $(this).data("pal"), p = t11Presets[key];
+				if (!p) { return; }
+				t11Pal = key;
+				$t11.find(".t11-pal-btn").removeClass("on");
+				$(this).addClass("on");
+				$t11.find("[data-c]").each(function () { $(this).val(p[$(this).data("c")].toLowerCase()); });
+				t11Refresh();
+			}).on("input change", "[data-c]", function () {
+				t11Pal = "custom";
+				$t11.find(".t11-pal-btn").removeClass("on");
+				t11Refresh();
+			}).on("change", 'input[name="t11_font"], input[name="t11_shape"], input[name="t11_bw"]', t11Refresh)
+			.on("click", "#t11Reset", function () {
+				$t11.find('.t11-pal-btn[data-pal="royal"]').trigger("click");
+				$t11.find('input[name="t11_font"][value="poppins"]').prop("checked", true);
+				$t11.find('input[name="t11_shape"][value="soft"]').prop("checked", true);
+				$t11.find('input[name="t11_bw"][value="1px"]').prop("checked", true);
+				t11Refresh();
+			}).on("click", "#t11Save", function () {
+				var design = {palette: t11Pal, colors: {}, font: $t11.find('input[name="t11_font"]:checked').val(), shape: $t11.find('input[name="t11_shape"]:checked').val(), bw: $t11.find('input[name="t11_bw"]:checked').val()};
+				$t11.find("[data-c]").each(function () { design.colors[$(this).data("c")] = $(this).val(); });
+				$.post("index.php?controller=pjAdminOptions&action=pjActionSaveDesign", {design: design}).done(function (res) {
+					if (res && res.status === "OK") {
+						$("#t11Msg").stop(true, true).fadeIn(150).delay(2200).fadeOut(300);
+					}
+				});
+			});
 		}
 	});
 })(jQuery_1_8_2);

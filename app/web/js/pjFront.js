@@ -127,6 +127,33 @@
 					pjQ.$(window).trigger(load);
 				}
 				return false;
+			}).on("click.lbs", ".pjLbsStep", function (e) {
+				/* Theme 11 stepper: forwards to the (hidden) step menu so the existing navigation logic is reused */
+				if (e && e.preventDefault) {
+					e.preventDefault();
+				}
+				var $step = pjQ.$(this);
+				if ($step.hasClass("on") || $step.hasClass("disabled")) {
+					return false;
+				}
+				var $menu = pjQ.$(".pjLbsMenu", self.$container);
+				$menu.val($step.attr("data-load")).trigger("change");
+				return false;
+			}).on("click.lbs", ".pjLbs11Pill", function (e) {
+				/* Theme 11 service pills: mirror the choice into the hidden select and update the price badge */
+				if (e && e.preventDefault) {
+					e.preventDefault();
+				}
+				var $pill = pjQ.$(this),
+					$car = $pill.closest(".pjLbs11Car"),
+					$label = $car.find(".pjLbs11PriceLabel"),
+					$value = $car.find(".pjLbs11PriceValue");
+				$car.find(".pjLbs11Pill").removeClass("on");
+				$pill.addClass("on");
+				$label.text($label.attr("data-price"));
+				$value.html($pill.attr("data-price"));
+				$car.find(".pjLbsServiceSelector").val($pill.attr("data-service")).trigger("change");
+				return false;
 			}).on("click.lbs", ".pjLbsLocale", function (e) {
 				if (e && e.preventDefault) {
 					e.preventDefault();
@@ -234,6 +261,57 @@
 				return false;
 			}).on('click.lbs', '.pjAvailExtra', function(e){
 				self.calcPrices.call(self);
+			}).on('blur.lbs change.lbs', 'input[type="text"], input[type="email"], input[type="tel"], textarea', function(e){
+				// no leading/trailing spaces in any field
+				var $t = pjQ.$(this);
+				if (!$t.prop('readonly')) {
+					var v = $t.val(), c = v.replace(/^[\s\u00A0\u200B\uFEFF]+|[\s\u00A0\u200B\uFEFF]+$/g, '');
+					if (v !== c) { $t.val(c); }
+				}
+			}).on('click.lbs', '.pjLbsBtnApplyVoucher', function(e){
+				if (e && e.preventDefault) {
+					e.preventDefault();
+				}
+				var $box = pjQ.$(this).closest('.pjLbs-voucher, .pjLbs11-vch');
+				self.calcPrices.call(self, {apply: pjQ.$.trim($box.find('.pjLbsVoucherCode').val())});
+				return false;
+			}).on('click.lbs', '.pjLbsBtnRemoveVoucher', function(e){
+				if (e && e.preventDefault) {
+					e.preventDefault();
+				}
+				var removedMsg = pjQ.$('#pjLbsPriceBox').find('[data-msg-removed]').first().attr('data-msg-removed');
+				self.calcPrices.call(self, {remove: true}, removedMsg, true);
+				return false;
+			}).on('keydown.lbs', '.pjLbsVoucherCode', function(e){
+				if (e && e.which === 13) {
+					e.preventDefault();
+					pjQ.$(this).closest('.pjLbs-voucher, .pjLbs11-vch').find('.pjLbsBtnApplyVoucher').trigger('click');
+				}
+			}).on('input.lbs', '.pjLbsVoucherCode', function(e){
+				var $box = pjQ.$(this).closest('.pjLbs-voucher, .pjLbs11-vch');
+				$box.removeClass('has-error');
+				$box.find('.pjLbsVoucherCode').removeClass('pjLbsErr');
+				$box.find('.pjLbs-voucher-notice, .pjLbs11-vch-feedback').text('').hide();
+			}).on('click.lbs keydown.lbs', '.pjLbs11-vch-head', function(e){
+				if (e.type === 'keydown' && e.which !== 13 && e.which !== 32) {
+					return;
+				}
+				e.preventDefault();
+				var $box = pjQ.$(this).closest('.pjLbs11-vch');
+				$box.toggleClass('pjLbs11-vch-open');
+				pjQ.$(this).attr('aria-expanded', $box.hasClass('pjLbs11-vch-open'));
+				if ($box.hasClass('pjLbs11-vch-open')) {
+					$box.find('.pjLbsVoucherCode').trigger('focus');
+				}
+			}).on('change.lbs dp.change.lbs', 'input[name="booking_date"], input[name="booking_time"]', function(e){
+				// a voucher can depend on the pick-up date and time: check it again
+				var $f = pjQ.$('#pjLbsCheckoutForm_' + self.opts.index);
+				if ($f.find('input[name="voucher_code"]').length > 0) {
+					clearTimeout(self.voucherTimer);
+					self.voucherTimer = setTimeout(function () {
+						self.calcPrices.call(self);
+					}, 250);
+				}
 			}).on('click.lbs', '.pjLbsBtnBack', function(e){
 				if (e && e.preventDefault) {
 					e.preventDefault();
@@ -243,6 +321,16 @@
 				{
 					pjQ.$(window).trigger(load);
 				}
+				return false;
+			}).on('click.lbs', '.pjLbs11PayTile', function(e){
+				if (e && e.preventDefault) {
+					e.preventDefault();
+				}
+				var $tile = pjQ.$(this),
+					$sel = $tile.closest('.form-group').find('select[name="payment_method"]');
+				$tile.addClass('on').siblings('.pjLbs11PayTile').removeClass('on');
+				$sel.val($tile.attr('data-value')).trigger('change');
+				$sel.valid && $sel.valid();
 				return false;
 			}).on('click.lbs', '.pjLbsBtnStartOver', function(e){
 				if (e && e.preventDefault) {
@@ -342,6 +430,7 @@
 				params = {};
 			params.locale = this.opts.locale;
 			params.index = this.opts.index;
+			params.theme = this.opts.theme;
 			if(self.opts.session_id != '')
 			{
 				params.session_id = self.opts.session_id;
@@ -362,6 +451,7 @@
 				params = {};
 			params.locale = this.opts.locale;
 			params.index = this.opts.index;
+			params.theme = this.opts.theme;
 			if(self.opts.session_id != '')
 			{
 				params.session_id = self.opts.session_id;
@@ -383,22 +473,156 @@
 				
 			});
 		},
-		calcPrices: function(){
+		calcPrices: function(voucher, notice, ok){
 			var self = this;
 			
 			var $form = pjQ.$('#pjLbsCheckoutForm_'+ self.opts.index);
+			var extra = '';
+			if (voucher && voucher.remove) {
+				$form.find('input[name="voucher_code"]').val('');
+			} else if (voucher && voucher.apply !== undefined) {
+				extra = '&voucher_apply=' + encodeURIComponent(voucher.apply);
+			}
 			
 			var ajax_url = [self.opts.folder, "index.php?controller=pjFrontPublic&action=pjActionGetPrices"].join("");
 			if(self.opts.session_id != '')
 			{
 				ajax_url = [self.opts.folder, "index.php?controller=pjFrontPublic&action=pjActionGetPrices", "&session_id=", self.opts.session_id].join("")
 			}
+			if(self.opts.theme)
+			{
+				ajax_url += "&theme=" + encodeURIComponent(self.opts.theme);
+			}
 			self.disableButtons.call(self);
-			pjQ.$.post(ajax_url, $form.serialize()).done(function (data) {
+			pjQ.$.post(ajax_url, $form.serialize() + extra).done(function (data) {
 				pjQ.$('#pjLbsPriceBox').html(data);
+				pjQ.$('.pjLbs11MbarTotal').text(pjQ.$('#pjLbsPriceBox .pjLbs11TotalValue').text());
 				self.enableButtons.call(self);
+				// success messages (applied / removed) go away by themselves after 3 seconds; errors stay
+				clearTimeout(self.voucherMsgTimer);
+				self.voucherMsgTimer = setTimeout(function () {
+					pjQ.$('#pjLbsPriceBox').find('.pjLbs-voucher-notice.pjLbsOk, .pjLbs11-vch-feedback.pjLbsOk').fadeOut(300, function () { pjQ.$(this).text(''); });
+				}, 3000);
+				if (notice) {
+					var $nb = pjQ.$('#pjLbsPriceBox').find('.pjLbs-voucher, .pjLbs11-vch').not('.pjLbs-voucher-applied, .pjLbs11-vch-applied').first();
+					if ($nb.length > 0) {
+						self.voucherMessage($nb, notice, ok);
+					}
+				}
 			}).fail(function () {
 				self.enableButtons.call(self);
+			});
+		},
+		voucherMessage: function ($box, msg, ok) {
+			var $n = $box.find('.pjLbs-voucher-notice, .pjLbs11-vch-feedback');
+			if ($n.length === 0) {
+				$n = pjQ.$('<span class="pjLbs-voucher-notice"></span>').appendTo($box);
+			}
+			// one message at a time: a success (e.g. voucher removed) or an error
+			$n.removeClass('pjLbsErr pjLbsOk').addClass(ok ? 'pjLbsOk' : 'pjLbsErr').text(msg || '').show();
+			if (ok) {
+				$box.removeClass('has-error').addClass('pjLbs11-vch-open');
+				$box.find('.pjLbsVoucherCode').removeClass('pjLbsErr');
+				return;
+			}
+			$box.addClass('has-error pjLbs11-vch-open');
+			$box.find('.pjLbsVoucherCode').addClass('pjLbsErr');
+			$box.find('.pjLbsVoucherCode').trigger('focus');
+		},
+		bindPlaces: function (field) {
+			/*
+			 * Address suggestions. The legacy google.maps.places.Autocomplete widget is switched off for newer
+			 * Google projects ("legacy API not enabled"), so use the Places API (New) and render our own list.
+			 * If that is unavailable, fall back to the legacy widget; the field always stays a normal text input.
+			 */
+			var $field = pjQ.$(field);
+			$field.attr('autocomplete', 'off').on('keydown', function (e) {
+				if (e.keyCode == 13) {
+					e.preventDefault();
+				}
+			});
+			if (typeof google === 'undefined' || !google.maps) {
+				return;
+			}
+			var $list = pjQ.$('<ul class="pjLbs-pac" style="display:none"></ul>'),
+				token = null, timer = null, items = [], active = -1, seq = 0,
+				places = null;
+			$field.parent().css('position', 'relative').append($list);
+
+			function hide() { $list.hide().empty(); items = []; active = -1; }
+			function pick(i) {
+				if (items[i]) {
+					var text = items[i].text;
+					clearTimeout(timer);
+					seq++;
+					token = null;
+					hide();
+					$field.val(text).trigger('change');
+					if ($field.closest('form').data('validator')) { $field.valid(); }
+				}
+			}
+			function mark(i) {
+				active = i;
+				$list.children().removeClass('on').eq(i).addClass('on');
+			}
+			function render(list) {
+				$list.empty();
+				items = list;
+				pjQ.$.each(list, function (i, it) {
+					pjQ.$('<li></li>').text(it.text).on('mousedown', function (e) { e.preventDefault(); pick(i); }).appendTo($list);
+				});
+				list.length ? $list.show() : $list.hide();
+				active = -1;
+			}
+			function legacy() {
+				if (google.maps.places && google.maps.places.Autocomplete) {
+					new google.maps.places.Autocomplete(field, {types: ['geocode']});
+				}
+			}
+			function ready(cb) {
+				if (places) { return cb(places); }
+				if (google.maps.importLibrary) {
+					google.maps.importLibrary('places').then(function (lib) {
+						places = lib && lib.AutocompleteSuggestion ? lib : false;
+						cb(places);
+					}, function () { places = false; cb(false); });
+				} else {
+					places = (google.maps.places && google.maps.places.AutocompleteSuggestion) ? google.maps.places : false;
+					cb(places);
+				}
+			}
+			function search() {
+				var q = pjQ.$.trim($field.val()), mine = ++seq;
+				if (q.length < 2) { return hide(); }
+				ready(function (lib) {
+					if (!lib) { return; }
+					if (!token && lib.AutocompleteSessionToken) { token = new lib.AutocompleteSessionToken(); }
+					var req = {input: q};
+					if (token) { req.sessionToken = token; }
+					lib.AutocompleteSuggestion.fetchAutocompleteSuggestions(req).then(function (res) {
+						if (mine !== seq || !$field.is(':focus')) { return; }
+						var list = [];
+						pjQ.$.each(res.suggestions || [], function (i, sug) {
+							if (sug.placePrediction) { list.push({text: sug.placePrediction.text.toString()}); }
+						});
+						render(list);
+					}, function () {
+						if (mine === seq) { hide(); }
+						if (!field.__pjLegacy) { field.__pjLegacy = true; legacy(); }
+					});
+				});
+			}
+			$field.on('input.pac', function () {
+				clearTimeout(timer);
+				timer = setTimeout(search, 220);
+			}).on('keydown.pac', function (e) {
+				if (!items.length) { return; }
+				if (e.keyCode == 40) { e.preventDefault(); mark((active + 1) % items.length); }
+				else if (e.keyCode == 38) { e.preventDefault(); mark((active - 1 + items.length) % items.length); }
+				else if (e.keyCode == 13 && active > -1) { pick(active); }
+				else if (e.keyCode == 27) { hide(); }
+			}).on('blur.pac', function () {
+				setTimeout(hide, 120);
 			});
 		},
 		bindCheckout: function(){
@@ -407,30 +631,12 @@
 		
 			pjQ.$('.modal-dialog').css("z-index", "9999"); 
 			
-			if(pjQ.$('#pickup_address_' + self.opts.index).length > 0)
-			{
-				var autocomplete_pickup = new google.maps.places.Autocomplete(pjQ.$('#pickup_address_' + self.opts.index)[0], {
-					types: ["geocode"]
-				});
-				var pickup_field = document.getElementById('pickup_address_' + self.opts.index);
-				google.maps.event.addDomListener(pickup_field, 'keydown', function(e) { 
-				    if (e.keyCode == 13) { 
-				        e.preventDefault(); 
-				    }
-				});
-			}
-			if(pjQ.$('#return_address_' + self.opts.index).length > 0)
-			{
-				var autocomplete_return = new google.maps.places.Autocomplete(pjQ.$('#return_address_' + self.opts.index)[0], {
-					types: ["geocode"]
-				});
-				var return_field = document.getElementById('return_address_' + self.opts.index);
-				google.maps.event.addDomListener(return_field, 'keydown', function(e) { 
-				    if (e.keyCode == 13) { 
-				        e.preventDefault(); 
-				    }
-				});
-			}
+			pjQ.$.each(['pickup_address_', 'return_address_'], function (i, prefix) {
+				var field = document.getElementById(prefix + self.opts.index);
+				if (field) {
+					self.bindPlaces.call(self, field);
+				}
+			});
 			
 			if(pjQ.$('#pjLbsCalendarLocale').length > 0)
 			{
@@ -448,6 +654,7 @@
 					format: self.opts.momentDateFormat.toUpperCase(),
 					locale: moment.locale('en'),
 					allowInputToggle: true,
+					useCurrent: false,
 					minDate: new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate()),
 					ignoreReadonly: true
 				});
@@ -455,7 +662,8 @@
 			pjQ.$('.time-pick').datetimepicker({
 				format: self.opts.time_format,
 				ignoreReadonly: true,
-				allowInputToggle: true
+				allowInputToggle: true,
+				useCurrent: false
 			});
 			if (pjQ.$('.pjLbs-spinner').length) {
 		        var spinnerUpClass = 'pjLbs-spinner-up';
@@ -496,6 +704,18 @@
 				if(self.opts.session_id != '')
 				{
 					remote_url += "&session_id=" + self.opts.session_id;
+				}
+				// a required field holding only spaces counts as empty (jquery.validate 1.14 only checks the length)
+				if (pjQ.$.validator && !pjQ.$.validator.methods.required.pjTrim) {
+					var pjLbsReqOrig = pjQ.$.validator.methods.required;
+					pjQ.$.validator.methods.required = function (value, element, param) {
+						var t = (element.type || '').toLowerCase();
+						if (typeof value === 'string' && element.nodeName.toLowerCase() !== 'select' && t !== 'checkbox' && t !== 'radio') {
+							value = value.replace(/^[\s\u00A0\u200B\uFEFF]+|[\s\u00A0\u200B\uFEFF]+$/g, '');
+						}
+						return pjLbsReqOrig.call(this, value, element, param);
+					};
+					pjQ.$.validator.methods.required.pjTrim = true;
 				}
 				$form.validate({
 					rules: {
@@ -538,8 +758,14 @@
 						}
 		            },
 					submitHandler: function (form) {
-						self.disableButtons.call(self);
 						var $form = pjQ.$(form);
+						// a voucher code was typed but never applied: do not lose it silently
+						var $vbox = $form.find('.pjLbs-voucher, .pjLbs11-vch').not('.pjLbs-voucher-applied, .pjLbs11-vch-applied').first();
+						if ($vbox.length > 0 && pjQ.$.trim($vbox.find('.pjLbsVoucherCode').val()) !== '' && $form.find('input[name="voucher_code"]').length === 0) {
+							self.voucherMessage($vbox, $vbox.attr('data-msg-unapplied'));
+							return false;
+						}
+						self.disableButtons.call(self);
 						pjQ.$.post([self.opts.folder, "index.php?controller=pjFrontPublic&action=pjActionCheckout"].join(""), $form.serialize()).done(function (data) {
 							if (data.status == "OK") {
 								if (!hashBang("#!/loadPreview")) 
@@ -554,6 +780,17 @@
 								        scrollTop: self.$container.offset().top
 								    }, 500);
 									pjQ.$('#pjLbsEarlierModal').modal('show');
+								} else if (data.code == '122') {
+									// a required field holds only spaces
+									self.enableButtons.call(self);
+									var eo = {};
+									eo[data.field] = data.text;
+									if ($form.data('validator')) { $form.data('validator').showErrors(eo); }
+								} else if (data.code == '121') {
+									// the applied voucher is not valid any more: show why and refresh the prices
+									self.enableButtons.call(self);
+									$form.find('input[name="voucher_code"]').val('');
+									self.calcPrices.call(self, null, data.text);
 								}
 							}
 						}).fail(function () {
@@ -648,6 +885,7 @@
 				params = {};
 			params.locale = this.opts.locale;
 			params.index = this.opts.index;
+			params.theme = this.opts.theme;
 			if(self.opts.session_id != '')
 			{
 				params.session_id = self.opts.session_id;
@@ -685,6 +923,13 @@
 								self.getPaymentForm.call(self, data);
 							} else if (data.code == "119") {
 								self.enableButtons.call(self);
+							} else if (data.code == "121") {
+								// the voucher is not valid any more: back to the form, which shows the reason
+								self.enableButtons.call(self);
+								if (!hashBang("#!/loadCheckout")) 
+								{
+									self.loadCheckout.call(self);
+								}
 							}
 						}).fail(function () {
 							self.enableButtons.call(self);
@@ -700,6 +945,7 @@
 			var	params = {};
 			params.locale = self.opts.locale;
 			params.index = self.opts.index;
+			params.theme = self.opts.theme;
 			params.booking_id =  obj.booking_id;
 			params.payment_method = obj.payment;
 			if(self.opts.session_id != '')

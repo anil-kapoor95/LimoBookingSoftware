@@ -25,6 +25,14 @@ if (isset($tpl['status']))
 				<?php include PJ_VIEWS_PATH . 'pjAdminOptions/elements/theme.php'; ?>
 			</div>
 		</fieldset>
+		<?php
+		// The colour/design customization only applies to Theme 11, so show it only while Theme 11 is the selected theme
+		$t11_selected = isset($_GET['theme']) ? ('theme' . $_GET['theme'] === 'theme11') : ($tpl['option_arr']['o_theme'] === 'theme11');
+		?>
+		<fieldset class="fieldset white" id="t11DesignFieldset"<?php echo $t11_selected ? NULL : ' style="display:none"'; ?>>
+			<legend><?php __('lblTheme11Design'); ?></legend>
+			<?php include PJ_VIEWS_PATH . 'pjAdminOptions/elements/theme11_design.php'; ?>
+		</fieldset>
 		<fieldset class="fieldset white">
 			<legend><?php __('lblInstallCode'); ?></legend>
 			<form action="" method="get" class="pj-form form">
