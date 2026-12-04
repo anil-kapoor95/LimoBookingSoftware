@@ -364,10 +364,13 @@ class pjAppController extends pjController
 		
 		$result = array('status' => 'OK', 'code' => 200, 'text' => 'Operation succeeded', 'info' => array());
 		$folders = array(
-							'app/web/upload'
+							'app/web/upload',
+							'app/web/upload/fleets/source',
+							'app/web/upload/fleets/thumb'
 						);
 		foreach ($folders as $dir)
 		{
+			@is_dir($dir) || @mkdir($dir, 0775, true); if (!is_writable($dir)) { @chmod($dir, 0775); } if (!is_writable($dir)) { @chmod($dir, 0777); }
 			if (!is_writable($dir))
 			{
 				$result['status'] = 'ERR';
@@ -1057,6 +1060,102 @@ class pjAppController extends pjController
 				->send(pjUtil::textToHtml($message));
 			}
 		}
+	}
+
+	/**
+	 * Stripe: call the Stripe REST API (server side only). The secret key is sent in the Authorization header
+	 * and is never returned to the browser or written to any log.
+	 */
+	public static function stripeApi($secret_key, $method, $path, $data = array())
+	{
+		$url = 'https://api.stripe.com' . $path;
+		$body = '';
+		if (!empty($data))
+		{
+			$body = http_build_query($data, '', '&');
+		}
+		if ($method == 'GET' && $body != '')
+		{
+			$url .= '?' . $body;
+		}
+		$ch = curl_init();
+		curl_setopt($ch, CURLOPT_URL, $url);
+		curl_setopt($ch, CURLOPT_RETURNTRANSFER, TRUE);
+		curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 15);
+		curl_setopt($ch, CURLOPT_TIMEOUT, 40);
+		curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, TRUE);
+		curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
+		curl_setopt($ch, CURLOPT_HTTPHEADER, array('Authorization: Bearer ' . $secret_key, 'Content-Type: application/x-www-form-urlencoded'));
+		if ($method == 'POST')
+		{
+			curl_setopt($ch, CURLOPT_POST, TRUE);
+			curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+		}
+		$response = curl_exec($ch);
+		$errno = curl_errno($ch);
+		curl_close($ch);
+		if ($response === FALSE || $errno)
+		{
+			return array('error' => array('message' => 'Connection error (' . $errno . ')'));
+		}
+		$json = json_decode($response, true);
+		return is_array($json) ? $json : array('error' => array('message' => 'Invalid response'));
+	}
+
+	/**
+	 * Stripe: amount in the smallest currency unit
+	 */
+	public static function stripeMinorAmount($amount, $currency)
+	{
+		$zero = array('BIF','CLP','DJF','GNF','JPY','KMF','KRW','MGA','PYG','RWF','UGX','VND','VUV','XAF','XOF','XPF');
+		return in_array(strtoupper($currency), $zero) ? (int) round((float) $amount) : (int) round((float) $amount * 100);
+	}
+
+	public static function stripeHash($booking_arr)
+	{
+		return sha1($booking_arr['uuid'] . strtotime($booking_arr['created']) . PJ_SALT);
+	}
+
+	/**
+	 * Stripe: create a Checkout Session for a booking. Returns array('url' => ...) or array('error' => ...)
+	 */
+	public function stripeCreateSession($booking_arr)
+	{
+		$secret = isset($this->option_arr['o_stripe_secret_key']) ? trim($this->option_arr['o_stripe_secret_key']) : '';
+		$public = isset($this->option_arr['o_stripe_public_key']) ? trim($this->option_arr['o_stripe_public_key']) : '';
+		if ($secret == '' || $public == '' || strpos($secret, 'sk_') !== 0 || strpos($public, 'pk_') !== 0)
+		{
+			return array('error' => 'config');
+		}
+		$amount = self::stripeMinorAmount($booking_arr['deposit'], $this->option_arr['o_currency']);
+		if ($amount <= 0)
+		{
+			return array('error' => 'amount');
+		}
+		$hash = self::stripeHash($booking_arr);
+		$base = PJ_INSTALL_URL . 'index.php?controller=pjFrontEnd&booking_id=' . (int) $booking_arr['id'] . '&hash=' . $hash . '&action=';
+		$data = array(
+			'mode' => 'payment',
+			'client_reference_id' => (string) $booking_arr['id'],
+			'line_items' => array(array(
+				'quantity' => 1,
+				'price_data' => array(
+					'currency' => strtolower($this->option_arr['o_currency']),
+					'unit_amount' => $amount,
+					'product_data' => array('name' => $booking_arr['uuid'])
+				)
+			)),
+			'metadata' => array('booking_id' => (string) $booking_arr['id'], 'booking_uuid' => (string) $booking_arr['uuid']),
+			'payment_intent_data' => array('metadata' => array('booking_id' => (string) $booking_arr['id'])),
+			'success_url' => $base . 'pjActionStripeReturn&session_id={CHECKOUT_SESSION_ID}',
+			'cancel_url' => $base . 'pjActionStripeCancel'
+		);
+		$res = self::stripeApi($secret, 'POST', '/v1/checkout/sessions', $data);
+		if (!empty($res['url']) && !empty($res['id']))
+		{
+			return array('url' => $res['url']);
+		}
+		return array('error' => 'api', 'message' => isset($res['error']['message']) ? $res['error']['message'] : '');
 	}
 }
 ?>

@@ -430,7 +430,7 @@ class pjFrontEnd extends pjFront
 				unset($_SESSION[$this->defaultForm]);
 					
 				// A 100% voucher leaves nothing to pay online: do not send the customer to a gateway for 0.00
-				if ((float) $arr['deposit'] <= 0 && in_array($payment, array('paypal', 'authorize')))
+				if ((float) $arr['deposit'] <= 0 && in_array($payment, array('paypal', 'authorize', 'stripe')))
 				{
 					$payment = 'cash';
 				}
@@ -554,6 +554,145 @@ class pjFrontEnd extends pjFront
 		}
 	}
 		
+	private function stripeLoadBooking()
+	{
+		$id = isset($_GET['booking_id']) ? (int) $_GET['booking_id'] : 0;
+		$hash = isset($_GET['hash']) ? (string) $_GET['hash'] : '';
+		if ($id <= 0 || $hash == '')
+		{
+			return FALSE;
+		}
+		$booking_arr = pjBookingModel::factory()
+			->select("t1.*, t2.content as fleet, t3.content as reason, t4.content as service, t5.fname, t5.lname, t5.email, t5.phone")
+			->join('pjMultiLang', "t2.model='pjFleet' AND t2.foreign_id=t1.fleet_id AND t2.field='fleet' AND t2.locale='".$this->getLocaleId()."'", 'left outer')
+			->join('pjMultiLang', "t3.model='pjReason' AND t3.foreign_id=t1.reason_id AND t3.field='name' AND t3.locale='".$this->getLocaleId()."'", 'left outer')
+			->join('pjMultiLang', "t4.model='pjService' AND t4.foreign_id=t1.service_id AND t4.field='name' AND t4.locale='".$this->getLocaleId()."'", 'left outer')
+			->join('pjClient', "t5.id=t1.client_id", 'left outer')
+			->find($id)->getData();
+		if (empty($booking_arr) || $booking_arr['payment_method'] != 'stripe' || !hash_equals(pjAppController::stripeHash($booking_arr), $hash))
+		{
+			return FALSE;
+		}
+		return $booking_arr;
+	}
+	
+	private function stripeShowStatus($state, $booking_arr = NULL)
+	{
+		$this->setAjax(false);
+		$this->setLayout('pjActionCancel');
+		$this->set('stripe_state', $state);
+		if ($booking_arr)
+		{
+			$this->set('retry_url', PJ_INSTALL_URL . 'index.php?controller=pjFrontEnd&action=pjActionStripeRetry&booking_id=' . (int) $booking_arr['id'] . '&hash=' . pjAppController::stripeHash($booking_arr));
+		}
+	}
+	
+	public function pjActionStripeReturn()
+	{
+		$booking_arr = $this->stripeLoadBooking();
+		if ($booking_arr === FALSE)
+		{
+			$this->stripeShowStatus('invalid');
+			return;
+		}
+		
+		$payment_arr = pjBookingPaymentModel::factory()->where('booking_id', $booking_arr['id'])->where('payment_type', 'online')->limit(1)->findAll()->getData();
+		$already_paid = !empty($payment_arr) && $payment_arr[0]['status'] == 'paid' && (float) $booking_arr['deposit'] > 0;
+		
+		$session_id = isset($_GET['session_id']) ? (string) $_GET['session_id'] : '';
+		if (!$already_paid)
+		{
+			if (!preg_match('/^cs_[A-Za-z0-9_]+$/', $session_id))
+			{
+				$this->stripeShowStatus('failed', $booking_arr);
+				return;
+			}
+			// never trust the browser: ask Stripe what happened to this session
+			$session = pjAppController::stripeApi(trim($this->option_arr['o_stripe_secret_key']), 'GET', '/v1/checkout/sessions/' . $session_id, array('expand' => array('payment_intent')));
+			if (isset($session['error']) || empty($session['id']))
+			{
+				$this->log('Stripe: session lookup failed');
+				$this->stripeShowStatus('failed', $booking_arr);
+				return;
+			}
+			if ((string) @$session['client_reference_id'] !== (string) $booking_arr['id'])
+			{
+				$this->log('Stripe: session does not belong to booking ' . $booking_arr['id']);
+				$this->stripeShowStatus('failed', $booking_arr);
+				return;
+			}
+			$expected = pjAppController::stripeMinorAmount($booking_arr['deposit'], $this->option_arr['o_currency']);
+			
+			if (@$session['payment_status'] == 'paid')
+			{
+				if ((int) @$session['amount_total'] !== $expected || strtoupper((string) @$session['currency']) !== strtoupper($this->option_arr['o_currency']))
+				{
+					$this->log('Stripe: amount/currency mismatch for booking ' . $booking_arr['id']);
+					$this->stripeShowStatus('failed', $booking_arr);
+					return;
+				}
+				$pi = isset($session['payment_intent']) && is_array($session['payment_intent']) ? $session['payment_intent'] : array();
+				if (!empty($pi) && @$pi['status'] != 'succeeded')
+				{
+					$this->stripeShowStatus('pending', $booking_arr);
+					return;
+				}
+				$txn_id = !empty($pi['id']) ? $pi['id'] : (is_string(@$session['payment_intent']) ? $session['payment_intent'] : $session['id']);
+				
+				// duplicate protection: only the request that flips notpaid -> paid may confirm the booking
+				$pjBookingPaymentModel = pjBookingPaymentModel::factory();
+				$pjBookingPaymentModel->where('booking_id', $booking_arr['id'])->where('payment_type', 'online')->where('status', 'notpaid')->limit(1)->modifyAll(array('status' => 'paid'));
+				if ($pjBookingPaymentModel->getAffectedRows() === 1)
+				{
+					pjBookingModel::factory()->set('id', $booking_arr['id'])->modify(array(
+						'status' => $this->option_arr['o_payment_status'],
+						'txn_id' => $txn_id,
+						'processed_on' => ':NOW()'
+					));
+					$this->log('Stripe: booking ' . $booking_arr['id'] . ' confirmed');
+					pjAppController::pjActionConfirmSend($this->option_arr, $booking_arr, PJ_SALT, 'payment', $this->getLocaleId());
+				}
+			} elseif (@$session['status'] == 'expired') {
+				$this->stripeShowStatus('failed', $booking_arr);
+				return;
+			} else {
+				$this->stripeShowStatus('pending', $booking_arr);
+				return;
+			}
+		}
+		header("Location: " . $this->option_arr['o_thankyou_page']);
+		exit;
+	}
+	
+	public function pjActionStripeCancel()
+	{
+		$booking_arr = $this->stripeLoadBooking();
+		$this->stripeShowStatus($booking_arr === FALSE ? 'invalid' : 'cancelled', $booking_arr);
+	}
+	
+	public function pjActionStripeRetry()
+	{
+		$booking_arr = $this->stripeLoadBooking();
+		if ($booking_arr === FALSE)
+		{
+			$this->stripeShowStatus('invalid');
+			return;
+		}
+		$payment_arr = pjBookingPaymentModel::factory()->where('booking_id', $booking_arr['id'])->where('payment_type', 'online')->limit(1)->findAll()->getData();
+		if (!empty($payment_arr) && $payment_arr[0]['status'] == 'paid')
+		{
+			$this->stripeShowStatus('paid', $booking_arr);
+			return;
+		}
+		$res = $this->stripeCreateSession($booking_arr);
+		if (!empty($res['url']))
+		{
+			header("Location: " . $res['url']);
+			exit;
+		}
+		$this->stripeShowStatus('failed', $booking_arr);
+	}
+	
 	public function pjActionCancel()
 	{
 		$this->setAjax(false);

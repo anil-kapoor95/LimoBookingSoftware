@@ -64,7 +64,14 @@ if (isset($tpl['status']))
 					</span>
 				</p>
 				<?php
-			} 
+			} else {
+				?>
+				<p id="image_container">
+					<label class="title">&nbsp;</label>
+					<span class="inline_block"><img class="tr-image" src="<?php echo PJ_INSTALL_URL; ?>app/web/img/backend/default-limo.svg" alt="" style="width: 150px" /></span>
+				</p>
+				<?php
+			}
 			foreach ($tpl['lp_arr'] as $v)
 			{
 			?>

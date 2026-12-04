@@ -3,6 +3,7 @@ $t11_design = pjTheme11::getDesign($tpl['option_arr']);
 $t11_presets = pjTheme11::presets();
 $t11_fonts = pjTheme11::fonts();
 $t11_shapes = pjTheme11::shapes();
+$t11_imgs = pjTheme11::imgShapes();
 $t11_fam = array();
 foreach($t11_fonts as $f) { $t11_fam[] = $f[2]; }
 $t11_color_groups = array(
@@ -14,6 +15,8 @@ $t11_color_groups = array(
 <link rel="stylesheet" href="//fonts.googleapis.com/css?family=<?php echo implode('|', $t11_fam);?>&amp;display=swap">
 <div class="t11-admin" id="t11Admin"
 	data-presets="<?php echo htmlspecialchars(json_encode($t11_presets), ENT_QUOTES, 'UTF-8');?>"
+	data-fits="<?php echo htmlspecialchars(json_encode(pjTheme11::imgFits()), ENT_QUOTES, 'UTF-8');?>"
+	data-imgs="<?php echo htmlspecialchars(json_encode($t11_imgs), ENT_QUOTES, 'UTF-8');?>"
 	data-shapes="<?php echo htmlspecialchars(json_encode($t11_shapes), ENT_QUOTES, 'UTF-8');?>"
 	data-fonts="<?php echo htmlspecialchars(json_encode(array_map(function($f){ return $f[1]; }, $t11_fonts)), ENT_QUOTES, 'UTF-8');?>"
 	data-vars="<?php echo htmlspecialchars(json_encode(pjTheme11::cssVarMap()), ENT_QUOTES, 'UTF-8');?>">
@@ -86,13 +89,36 @@ $t11_color_groups = array(
 					</div>
 				</section>
 			</div>
+			<section class="t11-sec">
+				<h4><?php __('lblTheme11Img');?></h4>
+				<div class="t11-seg">
+					<?php foreach($t11_imgs as $key => $r) { ?>
+						<label class="<?php echo $t11_design['img'] == $key ? 'on' : NULL;?>">
+							<input type="radio" name="t11_img" value="<?php echo $key;?>"<?php echo $t11_design['img'] == $key ? ' checked="checked"' : NULL;?>>
+							<i class="t11-corner" style="border-top-left-radius:<?php echo $key == 'pill' ? '14px' : ($key == 'rounded' ? '8px' : '1px');?>"></i>
+							<?php __('lblTheme11Img_' . $key);?>
+						</label>
+					<?php } ?>
+				</div>
+			</section>
+			<section class="t11-sec">
+				<h4><?php __('lblTheme11Fit');?></h4>
+				<div class="t11-seg">
+					<?php foreach(array('contain', 'cover') as $key) { ?>
+						<label class="<?php echo $t11_design['fit'] == $key ? 'on' : NULL;?>">
+							<input type="radio" name="t11_fit" value="<?php echo $key;?>"<?php echo $t11_design['fit'] == $key ? ' checked="checked"' : NULL;?>>
+							<?php __('lblTheme11Fit_' . $key);?>
+						</label>
+					<?php } ?>
+				</div>
+			</section>
 		</div>
 
 		<aside class="t11-side">
 			<div class="t11-live" id="t11Live">
 				<div class="t11-live-steps"><span class="done">&#10003;</span><span class="on">2</span><span>3</span></div>
 				<div class="t11-live-card">
-					<div class="t11-live-img"><em><?php __('front_price_from');?></em><b><?php echo pjUtil::formatCurrencySign(85, $tpl['option_arr']['o_currency']);?></b></div>
+					<div class="t11-live-img"><img class="t11-live-ph" alt="" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='100' viewBox='0 0 300 100'%3E%3Crect width='300' height='100' fill='%23596a8a'/%3E%3Crect y='62' width='300' height='38' fill='%23333c4d'/%3E%3Crect x='60' y='40' width='180' height='30' rx='10' fill='%23f4f5f8'/%3E%3Crect x='95' y='26' width='110' height='20' rx='8' fill='%23f4f5f8'/%3E%3Ccircle cx='100' cy='72' r='11' fill='%23111'/%3E%3Ccircle cx='200' cy='72' r='11' fill='%23111'/%3E%3C/svg%3E"><em><?php __('front_price_from');?></em><b><?php echo pjUtil::formatCurrencySign(85, $tpl['option_arr']['o_currency']);?></b></div>
 					<div class="t11-live-body">
 						<strong><?php __('front_select_vehicle_type');?></strong>
 						<div class="t11-live-chips"><span><?php __('front_passengers');?> 4</span><span>3</span></div>

@@ -182,6 +182,7 @@ class pjBackup extends pjBackupAppController
 		if (isset($_POST['backup']))
 		{
 			$backup_folder = PJ_WEB_PATH . 'backup/';
+			$dir = $backup_folder; @is_dir($dir) || @mkdir($dir, 0775, true); if (!is_writable($dir)) { @chmod($dir, 0775); } if (!is_writable($dir)) { @chmod($dir, 0777); }
 			if (!is_dir($backup_folder))
 			{
 				pjUtil::redirect(PJ_INSTALL_URL . "index.php?controller=pjBackup&action=pjActionIndex&err=PBU05");

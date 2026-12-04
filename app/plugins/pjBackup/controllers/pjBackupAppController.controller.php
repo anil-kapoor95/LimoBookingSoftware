@@ -40,6 +40,7 @@ class pjBackupAppController extends pjPlugin
 		$folders = array('app/web/backup');
 		foreach ($folders as $dir)
 		{
+			@is_dir($dir) || @mkdir($dir, 0775, true); if (!is_writable($dir)) { @chmod($dir, 0775); } if (!is_writable($dir)) { @chmod($dir, 0777); }
 			if (!is_writable($dir))
 			{
 				$result['status'] = 'ERR';

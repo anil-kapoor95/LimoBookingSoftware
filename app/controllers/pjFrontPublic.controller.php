@@ -353,6 +353,16 @@ class pjFrontPublic extends pjFront
 						'x_relay_url' => PJ_INSTALL_URL . 'index.php?controller=pjFrontEnd&action=pjActionConfirmAuthorize'
 								));
 					break;
+					case 'stripe':
+						// the Checkout Session is created on the server with the secret key; only the hosted payment URL reaches the browser
+						$res = $this->stripeCreateSession($arr);
+						if (!empty($res['url']))
+						{
+							$this->set('stripe_url', $res['url']);
+						} else {
+							$this->log('Stripe: could not start payment for booking ' . $arr['id'] . ' (' . $res['error'] . ')');
+						}
+					break;
 				}
 			}
 			$this->set('arr', $arr);

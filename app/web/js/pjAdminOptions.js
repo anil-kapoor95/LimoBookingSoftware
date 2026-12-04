@@ -38,6 +38,15 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 				$(".boxPaypal").show();
 				break;
 			}
+		}).on("change", "select[name='value-enum-o_allow_stripe']", function (e) {
+			switch ($("option:selected", this).val()) {
+			case 'Yes|No::No':
+				$(".boxStripe").hide();
+				break;
+			case 'Yes|No::Yes':
+				$(".boxStripe").show();
+				break;
+			}
 		}).on("change", "select[name='value-enum-o_allow_authorize']", function (e) {
 			switch ($("option:selected", this).val()) {
 			case 'Yes|No::No':
@@ -119,6 +128,8 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 			var $t11 = $("#t11Admin"),
 				t11Presets = $t11.data("presets"),
 				t11Shapes = $t11.data("shapes"),
+				t11Imgs = $t11.data("imgs"),
+				t11Fits = $t11.data("fits"),
 				t11Fonts = $t11.data("fonts"),
 				t11Vars = $t11.data("vars"),
 				t11Pal = $t11.find(".t11-pal-btn.on").data("pal") || "custom",
@@ -134,6 +145,11 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 				$t11Live[0].style.setProperty("--r", shape[0]);
 				$t11Live[0].style.setProperty("--ri", shape[1]);
 				$t11Live[0].style.setProperty("--rb", shape[2]);
+				$t11Live[0].style.setProperty("--rimg", t11Imgs[$t11.find('input[name="t11_img"]:checked').val()] || "0px");
+				var fit = t11Fits[$t11.find('input[name="t11_fit"]:checked').val()] || t11Fits.contain;
+				$t11Live[0].style.setProperty("--fit", fit[0]);
+				$t11Live[0].style.setProperty("--fitw", fit[1] == "auto" ? "auto" : "96px");
+				$t11Live[0].style.setProperty("--fith", fit[2] == "auto" ? "auto" : "56px");
 				$t11Live[0].style.setProperty("--bw", $t11.find('input[name="t11_bw"]:checked').val());
 				$t11Live[0].style.setProperty("--font", t11Fonts[font] || "Poppins");
 				$t11.find(".t11-font, .t11-seg label").each(function () {
@@ -153,15 +169,17 @@ var jQuery_1_8_2 = jQuery_1_8_2 || $.noConflict();
 				t11Pal = "custom";
 				$t11.find(".t11-pal-btn").removeClass("on");
 				t11Refresh();
-			}).on("change", 'input[name="t11_font"], input[name="t11_shape"], input[name="t11_bw"]', t11Refresh)
+			}).on("change", 'input[name="t11_font"], input[name="t11_shape"], input[name="t11_img"], input[name="t11_fit"], input[name="t11_bw"]', t11Refresh)
 			.on("click", "#t11Reset", function () {
 				$t11.find('.t11-pal-btn[data-pal="royal"]').trigger("click");
 				$t11.find('input[name="t11_font"][value="poppins"]').prop("checked", true);
 				$t11.find('input[name="t11_shape"][value="soft"]').prop("checked", true);
+				$t11.find('input[name="t11_img"][value="square"]').prop("checked", true);
+				$t11.find('input[name="t11_fit"][value="contain"]').prop("checked", true);
 				$t11.find('input[name="t11_bw"][value="1px"]').prop("checked", true);
 				t11Refresh();
 			}).on("click", "#t11Save", function () {
-				var design = {palette: t11Pal, colors: {}, font: $t11.find('input[name="t11_font"]:checked').val(), shape: $t11.find('input[name="t11_shape"]:checked').val(), bw: $t11.find('input[name="t11_bw"]:checked').val()};
+				var design = {palette: t11Pal, colors: {}, font: $t11.find('input[name="t11_font"]:checked').val(), shape: $t11.find('input[name="t11_shape"]:checked').val(), img: $t11.find('input[name="t11_img"]:checked').val(), fit: $t11.find('input[name="t11_fit"]:checked').val(), bw: $t11.find('input[name="t11_bw"]:checked').val()};
 				$t11.find("[data-c]").each(function () { design.colors[$(this).data("c")] = $(this).val(); });
 				$.post("index.php?controller=pjAdminOptions&action=pjActionSaveDesign", {design: design}).done(function (res) {
 					if (res && res.status === "OK") {

@@ -159,6 +159,23 @@ class pjAdminOptions extends pjAdmin
 					if (preg_match('/value-(string|text|int|float|enum|bool|color)-(.*)/', $key) === 1)
 					{
 						list(, $type, $k) = explode("-", $key);
+						if ($k == 'o_stripe_secret_key')
+						{
+							// blank = keep the stored key; a key that is not a Stripe secret key is ignored
+							$value = trim($value);
+							if ($value == '' || strpos($value, 'sk_') !== 0)
+							{
+								continue;
+							}
+						}
+						if ($k == 'o_stripe_public_key')
+						{
+							$value = trim($value);
+							if ($value != '' && strpos($value, 'pk_') !== 0)
+							{
+								continue;
+							}
+						}
 						if (!empty($k))
 						{
 							$OptionModel

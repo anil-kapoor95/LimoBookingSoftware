@@ -62,6 +62,8 @@ $pjLbsIs11 = (isset($_GET['theme']) ? $_GET['theme'] : (isset($tpl['option_arr']
 		<?php
 		$selected_title = null;
 		$selected_src = NULL;
+		// shown when a language has no flag image
+		$default_flag = 'data:image/svg+xml;utf8,' . rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="#6b5fb5" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.8 2.6 4.2 5.8 4.2 9.5s-1.4 6.9-4.2 9.5c-2.8-2.6-4.2-5.8-4.2-9.5S9.2 5.1 12 2.5z"/></svg>');
 		foreach ($tpl['locale_arr'] as $locale)
 		{
 			if ($controller->getLocaleId() == $locale['id'])
@@ -85,7 +87,7 @@ $pjLbsIs11 = (isset($_GET['theme']) ? $_GET['theme'] : (isset($tpl['option_arr']
 		<div class="col-sm-4 col-xs-4 pull-right">
 			<div class="btn-group pull-right">
 				<button type="button" class="btn btn-default dropdown-toggle" data-pj-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
-					<img src="<?php echo $selected_src; ?>" alt="">
+					<img src="<?php echo !empty($selected_src) ? $selected_src : $default_flag; ?>" alt="">
 					<?php echo $selected_title; ?>
 					<span class="caret"></span>
 				</button>
@@ -104,7 +106,7 @@ $pjLbsIs11 = (isset($_GET['theme']) ? $_GET['theme'] : (isset($tpl['option_arr']
 						?>
 						<li<?php echo $controller->getLocaleId() == $locale['id'] ? ' active' : NULL; ?>>
 							<a href="#" class="pjLbsLocale" data-id="<?php echo $locale['id']; ?>">
-								<img src="<?php echo $selected_src; ?>" alt="">
+								<img src="<?php echo !empty($selected_src) ? $selected_src : $default_flag; ?>" alt="">
 								<?php echo pjSanitize::html($locale['name']); ?>
 							</a>
 						</li>

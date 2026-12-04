@@ -138,7 +138,8 @@ class pjAdminFleets extends pjAdmin
 							$image_size = getimagesize($_FILES['image']['tmp_name']);
 							if(!empty($image_size))
 							{
-								$Image = new pjImage();
+								foreach (array(PJ_UPLOAD_PATH . 'fleets/source', PJ_UPLOAD_PATH . 'fleets/thumb') as $dir) { @is_dir($dir) || @mkdir($dir, 0775, true); if (!is_writable($dir)) { @chmod($dir, 0775); } if (!is_writable($dir)) { @chmod($dir, 0777); } }
+							$Image = new pjImage();
 								if ($Image->getErrorCode() !== 200)
 								{
 									$Image->setAllowedTypes(array('image/png', 'image/gif', 'image/jpg', 'image/jpeg', 'image/pjpeg'));
@@ -153,7 +154,7 @@ class pjAdminFleets extends pjAdmin
 											if ($Image->save($source_path))
 											{
 												$Image->loadImage($source_path);
-												$Image->resizeSmart(250, 130);
+												if ($Image->getWidth() > 640) { $Image->resizeToWidth(640); }
 												$Image->saveImage($thumb_path);
 												
 												$data['source_path'] = $source_path;
@@ -473,6 +474,7 @@ class pjAdminFleets extends pjAdmin
 								@unlink($thumb_path);
 							}
 								
+							foreach (array(PJ_UPLOAD_PATH . 'fleets/source', PJ_UPLOAD_PATH . 'fleets/thumb') as $dir) { @is_dir($dir) || @mkdir($dir, 0775, true); if (!is_writable($dir)) { @chmod($dir, 0775); } if (!is_writable($dir)) { @chmod($dir, 0777); } }
 							$Image = new pjImage();
 							if ($Image->getErrorCode() !== 200)
 							{
@@ -488,7 +490,7 @@ class pjAdminFleets extends pjAdmin
 										if ($Image->save($source_path))
 										{
 											$Image->loadImage($source_path);
-											$Image->resizeSmart(250, 130);
+											if ($Image->getWidth() > 640) { $Image->resizeToWidth(640); }
 											$Image->saveImage($thumb_path);
 											
 											$data['source_path'] = $source_path;

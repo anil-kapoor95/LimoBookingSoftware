@@ -25,6 +25,15 @@ include_once dirname(__FILE__) . '/elements/header.php';
 							$controller->requestAction(array('controller' => 'pjAuthorize', 'action' => 'pjActionForm', 'params' => $tpl['params']));
 						}
 						break;
+					case 'stripe':
+						if (!empty($tpl['stripe_url']))
+						{
+							?><p class="text-success text-center"><?php __('front_stripe_redirect'); ?></p>
+							<a class="lbsStripeRedirect" href="<?php echo pjSanitize::html($tpl['stripe_url']); ?>"><?php __('front_stripe_continue'); ?></a><?php
+						} else {
+							?><p class="text-danger text-center"><?php __('front_stripe_error'); ?></p><?php
+						}
+						break;
 					case 'bank':
 						?><p class="text-success text-center"><?php echo $status[4]; ?></p><?php
 						break;
@@ -35,7 +44,7 @@ include_once dirname(__FILE__) . '/elements/header.php';
 				}
 			}
 			
-			if($tpl['get']['payment_method'] == 'bank' || $tpl['get']['payment_method'] == 'creditcard' || $tpl['get']['payment_method'] == 'cash' || $tpl['option_arr']['o_payment_disable'] == 'Yes') 
+			if($tpl['get']['payment_method'] == 'bank' || $tpl['get']['payment_method'] == 'creditcard' || $tpl['get']['payment_method'] == 'cash' || ($tpl['get']['payment_method'] == 'stripe' && empty($tpl['stripe_url'])) || $tpl['option_arr']['o_payment_disable'] == 'Yes') 
 			{
 				?>
 				<input type="button" class="btn btn-primary pjLbsBtnStartOver" value="<?php __('front_btn_start_over')?>" />

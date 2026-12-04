@@ -47,6 +47,18 @@ class pjTheme11
 		);
 	}
 	
+	/* photo corner style: key => radius */
+	static public function imgShapes()
+	{
+		return array('square' => '0px', 'rounded' => '14px', 'pill' => '999px');
+	}
+	
+	/* photo fit: key => object-fit, width, height of the photo frame */
+	static public function imgFits()
+	{
+		return array('contain' => array('contain', 'auto', 'auto', 'auto'), 'cover' => array('cover', '86%', '122px', '64px'));
+	}
+	
 	/* palette key => colours; the NAME of each palette is a (multilingual) label: lblTheme11Pal_<key> */
 	static public function presets()
 	{
@@ -66,7 +78,7 @@ class pjTheme11
 	static public function defaults()
 	{
 		$presets = self::presets();
-		return array('palette' => 'royal', 'colors' => $presets['royal'], 'font' => 'poppins', 'shape' => 'soft', 'bw' => '1px');
+		return array('palette' => 'royal', 'colors' => $presets['royal'], 'font' => 'poppins', 'shape' => 'soft', 'img' => 'square', 'fit' => 'contain', 'bw' => '1px');
 	}
 	
 	/* Merge a stored/posted design over the defaults, dropping anything that is not valid. */
@@ -106,6 +118,16 @@ class pjTheme11
 		{
 			$design['shape'] = $raw['shape'];
 		}
+		$imgs = self::imgShapes();
+		if (isset($raw['img']) && isset($imgs[$raw['img']]))
+		{
+			$design['img'] = $raw['img'];
+		}
+		$fits = self::imgFits();
+		if (isset($raw['fit']) && isset($fits[$raw['fit']]))
+		{
+			$design['fit'] = $raw['fit'];
+		}
 		if (isset($raw['bw']) && in_array($raw['bw'], array('0px', '1px', '2px')))
 		{
 			$design['bw'] = $raw['bw'];
@@ -141,6 +163,13 @@ class pjTheme11
 		$vars[] = '--t11-r:' . $shapes[$design['shape']][0];
 		$vars[] = '--t11-ri:' . $shapes[$design['shape']][1];
 		$vars[] = '--t11-rb:' . $shapes[$design['shape']][2];
+		$imgs = self::imgShapes();
+		$vars[] = '--t11-rimg:' . $imgs[$design['img']];
+		$fits = self::imgFits();
+		$vars[] = '--t11-fit:' . $fits[$design['fit']][0];
+		$vars[] = '--t11-fitw:' . $fits[$design['fit']][1];
+		$vars[] = '--t11-fith:' . $fits[$design['fit']][2];
+		$vars[] = '--t11-sumh:' . $fits[$design['fit']][3];
 		$vars[] = '--t11-bw:' . $design['bw'];
 		return "#pjWrapper{" . join(';', $vars) . "}\n";
 	}

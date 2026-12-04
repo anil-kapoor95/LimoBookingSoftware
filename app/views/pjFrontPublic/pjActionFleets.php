@@ -14,7 +14,7 @@ if($pjLbsIs11)
 		$STORE = @$_SESSION[$controller->defaultStore];
 		foreach($tpl['fleet_arr'] as $k => $v)
 		{
-			$image = PJ_INSTALL_URL . PJ_IMG_PATH . 'frontend/250x130.png';
+			$image = PJ_INSTALL_URL . PJ_IMG_PATH . 'backend/default-limo.svg';
 			if(isset($v['thumb_path']) && !empty($v['thumb_path']) && file_exists(PJ_INSTALL_PATH . $v['thumb_path']))
 			{
 				$image = PJ_INSTALL_URL . $v['thumb_path'];

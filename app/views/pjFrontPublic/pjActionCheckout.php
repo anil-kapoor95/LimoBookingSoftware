@@ -49,7 +49,7 @@ $week_start = isset($tpl['option_arr']['o_week_start']) && in_array((int) $tpl['
 		<div class="pjLbs-box">
 			<div class="pjLbs-box-title"><?php echo pjSanitize::html($tpl['fleet_arr']['fleet']);?></div><!-- /.pjLbs-box-title -->
 			<?php
-			$image = NULL;
+			$image = PJ_INSTALL_URL . PJ_IMG_PATH . 'backend/default-limo.svg';
 			if(isset($tpl['fleet_arr']['thumb_path']) && !empty($tpl['fleet_arr']['thumb_path']) && file_exists(PJ_INSTALL_PATH . $tpl['fleet_arr']['thumb_path']))
 			{
 				$image = PJ_INSTALL_URL . $tpl['fleet_arr']['thumb_path'];

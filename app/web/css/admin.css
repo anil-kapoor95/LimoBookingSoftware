@@ -1042,6 +1042,8 @@ label.ui-state-active{
 	background-position: 0 -24px;
 }
 .tr-image{
+	max-width: 280px;
+	height: auto;
 	display: block;
 	float: left;
 	margin-right: 5px;
@@ -1128,6 +1130,7 @@ label.ui-state-active{
 .t11-live-img{position:relative;height:84px;background:var(--t11-soft)}
 .t11-live-img em{margin:0;padding:0;position:absolute;left:10px;bottom:36px;right:auto;top:auto;font-style:normal;font-size:10px;color:var(--t11-body);line-height:1;text-align:left;display:block}
 .t11-live-img b{position:absolute;left:10px;bottom:12px;font-size:18px;line-height:1.1;color:var(--t11-heading)}
+.t11-live-ph{position:absolute;right:10px;top:14px;display:block;max-width:96px;max-height:56px;width:var(--fitw,auto);height:var(--fith,auto);object-fit:var(--fit,contain);border-radius:var(--rimg,0);background:var(--t11-accent)}
 .t11-live-body{padding:12px;color:var(--t11-body);font-size:12px}
 .t11-live-body strong{display:block;font-size:14px;color:var(--t11-heading);margin-bottom:8px}
 .t11-live-chips{display:flex;gap:6px;margin-bottom:10px}

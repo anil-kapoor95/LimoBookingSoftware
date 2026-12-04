@@ -153,6 +153,26 @@
 				$label.text($label.attr("data-price"));
 				$value.html($pill.attr("data-price"));
 				$car.find(".pjLbsServiceSelector").val($pill.attr("data-service")).trigger("change");
+				$car.find(".pjLbs11TrigTxt").text($pill.attr("title"));
+				if (!(window.matchMedia && window.matchMedia("(hover: hover)").matches)) {
+					$car.removeClass("pjLbs11-open");
+				}
+				return false;
+			}).on("click.lbs", ".pjLbs11Trig, .pjLbs11-body", function (e) {
+				/* Theme 11: show / hide the services overlay (tap on touch screens, trigger on desktop) */
+				var $car = pjQ.$(this).closest(".pjLbs11Car");
+				if (pjQ.$(this).hasClass("pjLbs11-body") && window.matchMedia && window.matchMedia("(hover: hover)").matches) {
+					return;
+				}
+				if (!$car.find(".pjLbs11Trig").length) {
+					return;
+				}
+				var open = !$car.hasClass("pjLbs11-open");
+				pjQ.$(".pjLbs11Car").not($car).removeClass("pjLbs11-open");
+				$car.toggleClass("pjLbs11-open", open);
+				return false;
+			}).on("click.lbs", ".pjLbs11Close", function (e) {
+				pjQ.$(this).closest(".pjLbs11Car").removeClass("pjLbs11-open");
 				return false;
 			}).on("click.lbs", ".pjLbsLocale", function (e) {
 				if (e && e.preventDefault) {
@@ -960,6 +980,14 @@
 						break;
 					case 'authorize':
 						self.$container.find("form[name='lbsAuthorize']").trigger('submit');
+						break;
+					case 'stripe':
+						var $stripeLink = self.$container.find("a.lbsStripeRedirect");
+						if ($stripeLink.length)
+						{
+							var stripeUrl = $stripeLink.attr('href');
+							try { window.top.location.href = stripeUrl; } catch (e) { window.location.href = stripeUrl; }
+						}
 						break;
 					case 'creditcard':
 					case 'bank':

@@ -56,6 +56,15 @@ if (isset($tpl['status']))
 							$rowStyle = NULL;
 						}
 					}
+					if (in_array($tpl['arr'][$i]['key'], array('o_stripe_public_key', 'o_stripe_secret_key')))
+					{
+						$rowClass = " boxStripe";
+						$rowStyle = "display: none";
+						if ($tpl['option_arr']['o_allow_stripe'] == 'Yes')
+						{
+							$rowStyle = NULL;
+						}
+					}
 					if (in_array($tpl['arr'][$i]['key'], array('o_authorize_merchant_id', 'o_authorize_transkey', 'o_authorize_timezone', 'o_authorize_md5_hash')))
 					{
 						$rowClass = " boxAuthorize";
@@ -85,6 +94,12 @@ if (isset($tpl['status']))
 							switch ($tpl['arr'][$i]['type'])
 							{
 								case 'string':
+									if ($tpl['arr'][$i]['key'] == 'o_stripe_secret_key')
+									{
+										// the stored secret key is never printed back into the page
+										?><input type="password" name="value-<?php echo $tpl['arr'][$i]['type']; ?>-<?php echo $tpl['arr'][$i]['key']; ?>" class="pj-form-field w400" value="" autocomplete="new-password" placeholder="<?php echo !empty($tpl['arr'][$i]['value']) ? pjSanitize::html(__('lblStripeSecretSaved', true, false)) : ''; ?>" /><?php
+										break;
+									}
 								    ?><input type="text" name="value-<?php echo $tpl['arr'][$i]['type']; ?>-<?php echo $tpl['arr'][$i]['key']; ?>" class="pj-form-field w400" value="<?php echo pjSanitize::html($tpl['arr'][$i]['value']); ?>" /><?php
 									break;
 								case 'text':
