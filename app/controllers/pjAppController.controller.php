@@ -1155,7 +1155,22 @@ class pjAppController extends pjController
 	/**
 	 * Stripe: create a Checkout Session for a booking. Returns array('url' => ...) or array('error' => ...)
 	 */
-	public function stripeCreateSession($booking_arr)
+	public static function stripeBackUrl($back)
+	{
+		$back = trim((string) $back);
+		if ($back == '' || strlen($back) > 500 || !preg_match('#^https?://[^\s<>"\'\\\\]+$#i', $back))
+		{
+			return '';
+		}
+		return preg_replace('/#.*$/', '', $back);
+	}
+	
+	public static function stripeBackSig($back, $booking_arr)
+	{
+		return sha1($back . self::stripeHash($booking_arr) . PJ_SALT);
+	}
+	
+	public function stripeCreateSession($booking_arr, $back = '')
 	{
 		$secret = isset($this->option_arr['o_stripe_secret_key']) ? trim($this->option_arr['o_stripe_secret_key']) : '';
 		$public = isset($this->option_arr['o_stripe_public_key']) ? trim($this->option_arr['o_stripe_public_key']) : '';
@@ -1170,6 +1185,8 @@ class pjAppController extends pjController
 		}
 		$hash = self::stripeHash($booking_arr);
 		$base = PJ_INSTALL_URL . 'index.php?controller=pjFrontEnd&booking_id=' . (int) $booking_arr['id'] . '&hash=' . $hash . '&action=';
+		$back = self::stripeBackUrl($back);
+		$cancel_extra = $back != '' ? '&back=' . rawurlencode($back) . '&bh=' . self::stripeBackSig($back, $booking_arr) : '';
 		$data = array(
 			'mode' => 'payment',
 			'client_reference_id' => (string) $booking_arr['id'],
@@ -1184,11 +1201,13 @@ class pjAppController extends pjController
 			'metadata' => array('booking_id' => (string) $booking_arr['id'], 'booking_uuid' => (string) $booking_arr['uuid']),
 			'payment_intent_data' => array('metadata' => array('booking_id' => (string) $booking_arr['id'])),
 			'success_url' => $base . 'pjActionStripeReturn&session_id={CHECKOUT_SESSION_ID}',
-			'cancel_url' => $base . 'pjActionStripeCancel'
+			'cancel_url' => $base . 'pjActionStripeCancel' . $cancel_extra
 		);
 		$res = self::stripeApi($secret, 'POST', '/v1/checkout/sessions', $data);
 		if (!empty($res['url']) && !empty($res['id']))
 		{
+			// remember the open session so a retry can reuse it (or check it) instead of opening a second one
+			pjBookingModel::factory()->reset()->where('id', $booking_arr['id'])->limit(1)->modifyAll(array('txn_id' => $res['id']));
 			return array('url' => $res['url']);
 		}
 		return array('error' => 'api', 'message' => isset($res['error']['message']) ? $res['error']['message'] : '');

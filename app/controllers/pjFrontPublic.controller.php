@@ -365,7 +365,13 @@ class pjFrontPublic extends pjFront
 					break;
 					case 'stripe':
 						// the Checkout Session is created on the server with the secret key; only the hosted payment URL reaches the browser
-						$res = $this->stripeCreateSession($arr);
+						$pay_arr = pjBookingPaymentModel::factory()->where('booking_id', $arr['id'])->where('payment_type', 'online')->limit(1)->findAll()->getData();
+						if (!empty($pay_arr) && $pay_arr[0]['status'] == 'paid')
+						{
+							// already paid: never open a second payment session
+							break;
+						}
+						$res = $this->stripeCreateSession($arr, isset($_GET['back']) ? $_GET['back'] : '');
 						if (!empty($res['url']))
 						{
 							$this->set('stripe_url', $res['url']);

@@ -404,6 +404,18 @@
 				self.loadPreview.call(self);
 			});
 			
+			// the browser may restore this page from its cache after Back / Forward: drop the frozen spinner / redirect screen and show Step 1
+			window.addEventListener('pageshow', function (e) {
+				if (e.persisted && (self.$container.find("a.lbsStripeRedirect, form[name='lbsPaypal'], form[name='lbsAuthorize']").length || self.$container.find('.pjLbsLoader').length)) {
+					self.paymentStarted = {};
+					self.hideLoader.call(self);
+					self.enableButtons.call(self);
+					if (!hashBang("#!/loadFleets")) {
+						self.loadFleets.call(self);
+					}
+				}
+			});
+			
 			if (window.location.hash.length === 0) {
 				this.loadFleets.call(this);
 			} else {
@@ -1069,6 +1081,14 @@
 			{
 				params.session_id = self.opts.session_id;
 			}
+			// the page that holds the form: "Start over" on the payment pages brings the customer back to Step 1 of it
+			params.back = window.location.href.split('#')[0];
+			// one payment request per booking: a double click or a replayed event must not open a second payment session
+			self.paymentStarted = self.paymentStarted || {};
+			if (self.paymentStarted[obj.booking_id]) {
+				return;
+			}
+			self.paymentStarted[obj.booking_id] = true;
 			self.showLoader.call(self);
 			pjQ.$.get([this.opts.folder, "index.php?controller=pjFrontPublic&action=pjActionGetPaymentForm"].join(""), params).done(function (data) {
 				self.hideLoader.call(self);
@@ -1089,6 +1109,8 @@
 						if ($stripeLink.length)
 						{
 							var stripeUrl = $stripeLink.attr('href');
+							// this entry of the history becomes Step 1: coming back from the payment page never re-opens a finished payment step
+							try { if (window.history && window.history.replaceState) { window.history.replaceState(null, '', window.location.href.split('#')[0] + '#!/loadFleets'); } } catch (e) {}
 							try { window.top.location.href = stripeUrl; } catch (e) { window.location.href = stripeUrl; }
 						}
 						break;
@@ -1101,6 +1123,7 @@
 			        scrollTop: self.$container.offset().top
 			    }, 500);
 			}).fail(function () {
+				self.paymentStarted[obj.booking_id] = false;
 				self.hideLoader.call(self);
 				log("Deferred is rejected");
 			});

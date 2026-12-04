@@ -592,10 +592,38 @@ class pjFrontEnd extends pjFront
 		$this->set('stripe_state', $state);
 		if ($booking_arr)
 		{
-			$this->set('alt_methods', in_array($state, array('cancelled', 'failed')) ? $this->stripeAltMethods($booking_arr) : array());
-			$this->set('method_url', PJ_INSTALL_URL . 'index.php?controller=pjFrontEnd&action=pjActionStripeChangeMethod&booking_id=' . (int) $booking_arr['id'] . '&hash=' . pjAppController::stripeHash($booking_arr));
-			$this->set('retry_url', PJ_INSTALL_URL . 'index.php?controller=pjFrontEnd&action=pjActionStripeRetry&booking_id=' . (int) $booking_arr['id'] . '&hash=' . pjAppController::stripeHash($booking_arr));
+			$q = 'booking_id=' . (int) $booking_arr['id'] . '&hash=' . pjAppController::stripeHash($booking_arr) . $this->stripeBackQuery($booking_arr);
+			$this->set('retry_url', PJ_INSTALL_URL . 'index.php?controller=pjFrontEnd&action=pjActionStripeRetry&' . $q);
+			$this->set('start_url', PJ_INSTALL_URL . 'index.php?controller=pjFrontEnd&action=pjActionStripeStartOver&' . $q);
 		}
+	}
+	
+	/**
+	 * The address of the page that holds the booking form travels (signed) with the payment pages,
+	 * so "Start over" can take the customer back to Step 1 of that very page.
+	 */
+	private function stripeBackQuery($booking_arr)
+	{
+		$back = $this->stripeGetBack($booking_arr);
+		return $back != '' ? '&back=' . rawurlencode($back) . '&bh=' . pjAppController::stripeBackSig($back, $booking_arr) : '';
+	}
+	
+	private function stripeGetBack($booking_arr)
+	{
+		$src = $_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['back']) ? $_POST : $_GET;
+		$back = isset($src['back']) ? pjAppController::stripeBackUrl($src['back']) : '';
+		$bh = isset($src['bh']) ? (string) $src['bh'] : '';
+		if ($back == '' || $bh == '' || !hash_equals(pjAppController::stripeBackSig($back, $booking_arr), $bh))
+		{
+			return '';
+		}
+		return $back;
+	}
+	
+	private function stripeIsPaid($booking_arr)
+	{
+		$payment_arr = pjBookingPaymentModel::factory()->reset()->where('booking_id', $booking_arr['id'])->where('payment_type', 'online')->limit(1)->findAll()->getData();
+		return !empty($payment_arr) && $payment_arr[0]['status'] == 'paid';
 	}
 	
 	public function pjActionStripeReturn()
@@ -678,37 +706,26 @@ class pjFrontEnd extends pjFront
 	public function pjActionStripeCancel()
 	{
 		$booking_arr = $this->stripeLoadBooking();
-		$this->stripeShowStatus($booking_arr === FALSE ? 'invalid' : 'cancelled', $booking_arr);
+		if ($booking_arr === FALSE)
+		{
+			$this->stripeShowStatus('invalid');
+			return;
+		}
+		// opening this address again (refresh, Back, Forward) only reports the state: it never changes anything
+		if ($this->stripeIsPaid($booking_arr))
+		{
+			$this->stripeShowStatus('paid', $booking_arr);
+		} elseif ($booking_arr['status'] == 'cancelled') {
+			$this->stripeShowStatus('invalid');
+		} else {
+			$this->stripeShowStatus('cancelled', $booking_arr);
+		}
 	}
 	
 	/**
-	 * Payment methods the customer can switch an unpaid booking to without starting again:
-	 * only methods that need nothing more than the booking itself (cash, PayPal, Stripe) and that are enabled.
+	 * Start over: the unpaid booking is closed, nothing of it is left in the session, and the customer lands on Step 1.
 	 */
-	private function stripeAltMethods($booking_arr)
-	{
-		$labels = __('payment_methods', true, false);
-		$alt = array();
-		foreach (array('cash', 'paypal', 'stripe') as $k)
-		{
-			if ($k == $booking_arr['payment_method'])
-			{
-				continue;
-			}
-			if (!isset($this->option_arr['o_allow_' . $k]) || $this->option_arr['o_allow_' . $k] != 'Yes')
-			{
-				continue;
-			}
-			if ($k == 'paypal' && pjObject::getPlugin('pjPaypal') === NULL)
-			{
-				continue;
-			}
-			$alt[$k] = isset($labels[$k]) ? $labels[$k] : $k;
-		}
-		return $alt;
-	}
-	
-	public function pjActionStripeChangeMethod()
+	public function pjActionStripeStartOver()
 	{
 		$booking_arr = $this->stripeLoadBooking(FALSE);
 		if ($booking_arr === FALSE)
@@ -716,70 +733,71 @@ class pjFrontEnd extends pjFront
 			$this->stripeShowStatus('invalid');
 			return;
 		}
-		$payment_arr = pjBookingPaymentModel::factory()->where('booking_id', $booking_arr['id'])->where('payment_type', 'online')->limit(1)->findAll()->getData();
-		if (!empty($payment_arr) && $payment_arr[0]['status'] == 'paid')
+		if ($_SERVER['REQUEST_METHOD'] != 'POST')
 		{
-			$this->stripeShowStatus('paid', $booking_arr);
+			$this->stripeShowStatus($this->stripeIsPaid($booking_arr) ? 'paid' : 'cancelled', $booking_arr);
 			return;
 		}
-		$method = isset($_POST['method']) ? (string) $_POST['method'] : '';
-		$alt = $this->stripeAltMethods($booking_arr);
-		if (!isset($alt[$method]))
+		if (!$this->stripeIsPaid($booking_arr))
 		{
-			$this->stripeShowStatus('cancelled', $booking_arr);
-			return;
+			if ($booking_arr['status'] == 'pending')
+			{
+				pjBookingModel::factory()->reset()->where('id', $booking_arr['id'])->where('status', 'pending')->limit(1)->modifyAll(array('status' => 'cancelled'));
+				$this->log('Stripe: unpaid booking ' . $booking_arr['id'] . ' closed by the customer (start over)');
+				// the payment page that is still open must not be payable for a closed booking
+				$old = (string) $booking_arr['txn_id'];
+				if (preg_match('/^cs_[A-Za-z0-9_]+$/', $old) && $booking_arr['payment_method'] == 'stripe')
+				{
+					pjAppController::stripeApi(trim($this->option_arr['o_stripe_secret_key']), 'POST', '/v1/checkout/sessions/' . $old . '/expire');
+				}
+			}
 		}
-		// the booking keeps all its details and amounts: only the way of paying changes
-		pjBookingModel::factory()->reset()->where('id', $booking_arr['id'])->limit(1)->modifyAll(array('payment_method' => $method));
-		pjBookingPaymentModel::factory()->reset()->where('booking_id', $booking_arr['id'])->where('payment_type', 'online')->modifyAll(array('payment_method' => $method));
-		$this->log('Payment method of booking ' . $booking_arr['id'] . ' changed from ' . $booking_arr['payment_method'] . ' to ' . $method);
-		$booking_arr['payment_method'] = $method;
-		
-		switch ($method)
+		unset($_SESSION[$this->defaultStore], $_SESSION[$this->defaultForm]);
+		$back = $this->stripeGetBack($booking_arr);
+		if ($back == '')
 		{
-			case 'stripe':
-				header("Location: " . PJ_INSTALL_URL . 'index.php?controller=pjFrontEnd&action=pjActionStripeRetry&booking_id=' . (int) $booking_arr['id'] . '&hash=' . pjAppController::stripeHash($booking_arr));
-				exit;
-			case 'paypal':
-				$this->set('params', array(
-					'name' => 'lbsPaypal',
-					'id' => 'lbsPaypal',
-					'business' => $this->option_arr['o_paypal_address'],
-					'client_id' => $this->option_arr['o_paypal_client_id'],
-					'client_secret' => $this->option_arr['o_paypal_client_secret'],
-					'item_name' => pjSanitize::html($booking_arr['uuid']),
-					'custom' => $booking_arr['id'],
-					'amount' => $booking_arr['deposit'],
-					'currency_code' => $this->option_arr['o_currency'],
-					'return' => $this->option_arr['o_thankyou_page'],
-					'failure_url' => $this->option_arr['o_paypal_cancel_url'],
-					'notify_url' => PJ_INSTALL_URL . 'index.php?controller=pjFrontEnd&action=pjActionConfirmPaypal',
-					'target' => '_self',
-					'charset' => 'utf-8'
-				));
-				$this->stripeShowStatus('redirect', $booking_arr);
-				break;
-			default:
-				$this->set('method_label', $alt[$method]);
-				$this->stripeShowStatus('changed', $booking_arr);
+			$back = PJ_INSTALL_URL . 'preview.php?theme=' . (isset($this->option_arr['o_theme']) ? $this->option_arr['o_theme'] : 'theme11');
 		}
+		header("Cache-Control: no-store");
+		header("Location: " . $back . '#!/loadFleets');
+		exit;
 	}
 	
 	public function pjActionStripeRetry()
 	{
 		$booking_arr = $this->stripeLoadBooking();
-		if ($booking_arr === FALSE)
+		if ($booking_arr === FALSE || $booking_arr['status'] == 'cancelled')
 		{
 			$this->stripeShowStatus('invalid');
 			return;
 		}
-		$payment_arr = pjBookingPaymentModel::factory()->where('booking_id', $booking_arr['id'])->where('payment_type', 'online')->limit(1)->findAll()->getData();
-		if (!empty($payment_arr) && $payment_arr[0]['status'] == 'paid')
+		if ($this->stripeIsPaid($booking_arr))
 		{
 			$this->stripeShowStatus('paid', $booking_arr);
 			return;
 		}
-		$res = $this->stripeCreateSession($booking_arr);
+		$secret = trim($this->option_arr['o_stripe_secret_key']);
+		$old = (string) $booking_arr['txn_id'];
+		if (preg_match('/^cs_[A-Za-z0-9_]+$/', $old))
+		{
+			// look at the session opened before: never open a second one next to a paid or still open one
+			$session = pjAppController::stripeApi($secret, 'GET', '/v1/checkout/sessions/' . $old);
+			if (!isset($session['error']) && !empty($session['id']) && (string) @$session['client_reference_id'] === (string) $booking_arr['id'])
+			{
+				if (@$session['payment_status'] == 'paid')
+				{
+					header("Location: " . PJ_INSTALL_URL . 'index.php?controller=pjFrontEnd&action=pjActionStripeReturn&booking_id=' . (int) $booking_arr['id'] . '&hash=' . pjAppController::stripeHash($booking_arr) . '&session_id=' . $old);
+					exit;
+				}
+				if (@$session['status'] == 'open' && !empty($session['url']))
+				{
+					header("Location: " . $session['url']);
+					exit;
+				}
+			}
+		}
+		$back = $this->stripeGetBack($booking_arr);
+		$res = $this->stripeCreateSession($booking_arr, $back);
 		if (!empty($res['url']))
 		{
 			header("Location: " . $res['url']);
