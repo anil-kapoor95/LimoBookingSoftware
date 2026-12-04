@@ -1,52 +1,52 @@
 START TRANSACTION;
 
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`)
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`)
 SELECT 'lblAdmVoucherApply', 'backend', 'Button / Apply voucher (admin enquiry)', 'script', NULL FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblAdmVoucherApply');
+WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblAdmVoucherApply');
 
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`)
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`)
 SELECT 'lblAdmVoucherRemove', 'backend', 'Button / Remove voucher (admin enquiry)', 'script', NULL FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblAdmVoucherRemove');
+WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblAdmVoucherRemove');
 
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`)
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`)
 SELECT 'lblAdmVoucherSaved', 'backend', 'Info / Voucher applied in admin enquiry (use %s for the amount)', 'script', NULL FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblAdmVoucherSaved');
+WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblAdmVoucherSaved');
 
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`)
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`)
 SELECT 'lblAdmVoucherHint', 'backend', 'Info / Voucher hint in admin enquiry', 'script', NULL FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblAdmVoucherHint');
+WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblAdmVoucherHint');
 
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`)
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`)
 SELECT 'lblAdmVoucherErrEmpty', 'backend', 'Error / Voucher code empty (admin enquiry)', 'script', NULL FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblAdmVoucherErrEmpty');
+WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblAdmVoucherErrEmpty');
 
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`)
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`)
 SELECT 'lblAdmVoucherErrInvalid', 'backend', 'Error / Voucher code invalid (admin enquiry)', 'script', NULL FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblAdmVoucherErrInvalid');
+WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblAdmVoucherErrInvalid');
 
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`)
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`)
 SELECT 'lblAdmVoucherErrNotFound', 'backend', 'Error / Voucher not found (admin enquiry)', 'script', NULL FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblAdmVoucherErrNotFound');
+WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblAdmVoucherErrNotFound');
 
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`)
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`)
 SELECT 'lblAdmVoucherErrExpired', 'backend', 'Error / Voucher expired (admin enquiry)', 'script', NULL FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblAdmVoucherErrExpired');
+WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblAdmVoucherErrExpired');
 
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`)
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`)
 SELECT 'lblAdmVoucherErrFleet', 'backend', 'Error / Voucher not valid for limo (admin enquiry)', 'script', NULL FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblAdmVoucherErrFleet');
+WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblAdmVoucherErrFleet');
 
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`)
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`)
 SELECT 'lblAdmVoucherErrDate', 'backend', 'Error / Voucher needs pick-up date and time (admin enquiry)', 'script', NULL FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblAdmVoucherErrDate');
+WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblAdmVoucherErrDate');
 
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`)
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`)
 SELECT 'lblAdmVoucherErrUnapplied', 'backend', 'Error / Voucher typed but not applied (admin enquiry)', 'script', NULL FROM DUAL
-WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblAdmVoucherErrUnapplied');
+WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblAdmVoucherErrUnapplied');
 
-INSERT INTO `lbs_multi_lang` (`foreign_id`, `model`, `locale`, `field`, `content`, `source`)
+INSERT INTO `multi_lang` (`foreign_id`, `model`, `locale`, `field`, `content`, `source`)
 SELECT f.`id`, 'pjField', l.`id`, 'title', x.`content`, 'script'
-FROM `lbs_fields` f
+FROM `fields` f
 JOIN (
  SELECT 'lblAdmVoucherApply' AS `k`, 'Apply' AS `content`
  UNION ALL
@@ -70,9 +70,9 @@ JOIN (
  UNION ALL
  SELECT 'lblAdmVoucherErrUnapplied' AS `k`, 'Please apply the voucher code or clear the field.' AS `content`
 ) x ON x.`k` = f.`key`
-JOIN `lbs_plugin_locale` l ON 1=1
-WHERE NOT EXISTS (SELECT 1 FROM `lbs_multi_lang` m WHERE m.`foreign_id`=f.`id` AND m.`model`='pjField' AND m.`locale`=l.`id` AND m.`field`='title');
+JOIN (SELECT * FROM `plugin_locale`) l ON 1=1
+WHERE NOT EXISTS (SELECT 1 FROM `multi_lang` m WHERE m.`foreign_id`=f.`id` AND m.`model`='pjField' AND m.`locale`=l.`id` AND m.`field`='title');
 
 -- make the admin label cache reload so the new labels show immediately
-UPDATE `lbs_options` SET `value`=MD5(CONCAT(NOW(), RAND())) WHERE `key`='o_fields_index';
+UPDATE `options` SET `value`=MD5(CONCAT(NOW(), RAND())) WHERE `key`='o_fields_index';
 COMMIT;

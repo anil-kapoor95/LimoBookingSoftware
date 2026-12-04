@@ -1,6 +1,6 @@
 -- Vouchers (promo codes): tables, enquiry columns and labels. Label texts can be changed in the admin under Options > Labels (every language).
 START TRANSACTION;
-CREATE TABLE IF NOT EXISTS `lbs_vouchers` (
+CREATE TABLE IF NOT EXISTS `vouchers` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `code` varchar(50) NOT NULL,
   `type` enum('percent','amount') NOT NULL DEFAULT 'percent',
@@ -17,14 +17,14 @@ CREATE TABLE IF NOT EXISTS `lbs_vouchers` (
   UNIQUE KEY `code` (`code`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
-CREATE TABLE IF NOT EXISTS `lbs_vouchers_fleets` (
+CREATE TABLE IF NOT EXISTS `vouchers_fleets` (
   `voucher_id` int(10) unsigned NOT NULL,
   `fleet_id` int(10) unsigned NOT NULL,
   PRIMARY KEY (`voucher_id`,`fleet_id`),
   KEY `fleet_id` (`fleet_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
-CREATE TABLE IF NOT EXISTS `lbs_voucher_usage` (
+CREATE TABLE IF NOT EXISTS `voucher_usage` (
   `id` int(10) unsigned NOT NULL AUTO_INCREMENT,
   `voucher_id` int(10) unsigned DEFAULT NULL,
   `booking_id` int(10) unsigned DEFAULT NULL,
@@ -41,70 +41,74 @@ CREATE TABLE IF NOT EXISTS `lbs_voucher_usage` (
   KEY `voucher_id` (`voucher_id`),
   KEY `booking_id` (`booking_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
-ALTER TABLE `lbs_bookings` ADD COLUMN `voucher_id` int(10) unsigned DEFAULT NULL, ADD COLUMN `voucher_code` varchar(50) DEFAULT NULL, ADD COLUMN `discount` decimal(9,2) unsigned NOT NULL DEFAULT '0.00', ADD KEY `voucher_id` (`voucher_id`);
+SET @lbs_c := (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME LIKE '%lbs\_bookings' AND COLUMN_NAME = 'voucher_id');
+SET @lbs_s := IF(@lbs_c = 0, 'ALTER TABLE `bookings` ADD COLUMN `voucher_id` int(10) unsigned DEFAULT NULL, ADD COLUMN `voucher_code` varchar(50) DEFAULT NULL, ADD COLUMN `discount` decimal(9,2) unsigned NOT NULL DEFAULT ''0.00'', ADD KEY `voucher_id` (`voucher_id`)', 'SELECT 1');
+PREPARE lbs_st FROM @lbs_s;
+EXECUTE lbs_st;
+DEALLOCATE PREPARE lbs_st;
 
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_label', 'frontend', 'Label / Voucher field label', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_label');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_placeholder', 'frontend', 'Label / Voucher field placeholder', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_placeholder');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_title', 'frontend', 'Label / Voucher box title (Theme 11)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_title');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_subtitle', 'frontend', 'Label / Voucher box subtitle (Theme 11)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_subtitle');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_apply', 'frontend', 'Button / Apply voucher', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_apply');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_remove', 'frontend', 'Button / Remove voucher', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_remove');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_discount', 'frontend', 'Label / Discount row', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_discount');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_applied', 'frontend', 'Message / Voucher applied', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_applied');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_saved', 'frontend', 'Message / You save (use %s for the amount)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_saved');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_code', 'frontend', 'Label / Voucher code (enquiry summary)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_code');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_err_empty', 'frontend', 'Error / Voucher code is empty', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_err_empty');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_err_invalid', 'frontend', 'Error / Voucher code has invalid characters', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_err_invalid');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_err_notfound', 'frontend', 'Error / Voucher not found', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_err_notfound');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_err_expired', 'frontend', 'Error / Voucher expired or not valid at the pick-up date and time', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_err_expired');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_err_fleet', 'frontend', 'Error / Voucher not valid for the selected limo', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_err_fleet');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_err_date', 'frontend', 'Error / Pick-up date or time missing', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_err_date');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_err_unapplied', 'frontend', 'Error / Voucher typed but not applied', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='front_voucher_err_unapplied');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'menuVouchers', 'backend', 'Menu / Vouchers', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='menuVouchers');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'infoVouchersTitle', 'backend', 'Infobox / Vouchers', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='infoVouchersTitle');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'infoVouchersDesc', 'backend', 'Infobox / Vouchers', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='infoVouchersDesc');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'infoAddVoucherTitle', 'backend', 'Infobox / Add voucher', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='infoAddVoucherTitle');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'infoAddVoucherDesc', 'backend', 'Infobox / Add voucher', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='infoAddVoucherDesc');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'infoUpdateVoucherTitle', 'backend', 'Infobox / Update voucher', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='infoUpdateVoucherTitle');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'infoUpdateVoucherDesc', 'backend', 'Infobox / Update voucher', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='infoUpdateVoucherDesc');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'btnAddVoucher', 'backend', 'Button / + Add voucher', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='btnAddVoucher');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherCode', 'backend', 'Label / Voucher code', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherCode');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherGenerate', 'backend', 'Button / Generate code', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherGenerate');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherType', 'backend', 'Label / Discount type', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherType');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherTypePercent', 'backend', 'Label / Percentage', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherTypePercent');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherTypeAmount', 'backend', 'Label / Fixed amount', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherTypeAmount');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherDiscount', 'backend', 'Label / Discount', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherDiscount');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherValid', 'backend', 'Label / Valid', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherValid');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherValidFixed', 'backend', 'Label / Fixed date', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherValidFixed');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherValidPeriod', 'backend', 'Label / Date period', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherValidPeriod');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherValidRecurring', 'backend', 'Label / Recurring (weekly)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherValidRecurring');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherEvery', 'backend', 'Label / Every (weekday)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherEvery');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherDate', 'backend', 'Label / Date', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherDate');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherDateFrom', 'backend', 'Label / Date from', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherDateFrom');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherDateTo', 'backend', 'Label / Date to', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherDateTo');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherTimeFrom', 'backend', 'Label / Time from', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherTimeFrom');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherTimeTo', 'backend', 'Label / Time to', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherTimeTo');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherFleets', 'backend', 'Label / Limos', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherFleets');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherAllFleets', 'backend', 'Label / All limos', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherAllFleets');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherUsed', 'backend', 'Label / Times used', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherUsed');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherCodeExists', 'backend', 'Error / Voucher code exists', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherCodeExists');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherDateRange', 'backend', 'Error / End is not after start', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherDateRange');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherPercentMax', 'backend', 'Error / Percentage above 100', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblVoucherPercentMax');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblBookingVoucher', 'backend', 'Label / Voucher code (enquiry)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblBookingVoucher');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblBookingDiscount', 'backend', 'Label / Discount (enquiry)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='lblBookingDiscount');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_titles_ARRAY_AV01', 'arrays', 'error_titles_ARRAY_AV01', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='error_titles_ARRAY_AV01');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_bodies_ARRAY_AV01', 'arrays', 'error_bodies_ARRAY_AV01', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='error_bodies_ARRAY_AV01');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_titles_ARRAY_AV02', 'arrays', 'error_titles_ARRAY_AV02', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='error_titles_ARRAY_AV02');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_bodies_ARRAY_AV02', 'arrays', 'error_bodies_ARRAY_AV02', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='error_bodies_ARRAY_AV02');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_titles_ARRAY_AV05', 'arrays', 'error_titles_ARRAY_AV05', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='error_titles_ARRAY_AV05');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_bodies_ARRAY_AV05', 'arrays', 'error_bodies_ARRAY_AV05', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='error_bodies_ARRAY_AV05');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_titles_ARRAY_AV06', 'arrays', 'error_titles_ARRAY_AV06', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='error_titles_ARRAY_AV06');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_bodies_ARRAY_AV06', 'arrays', 'error_bodies_ARRAY_AV06', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='error_bodies_ARRAY_AV06');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_titles_ARRAY_AV08', 'arrays', 'error_titles_ARRAY_AV08', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='error_titles_ARRAY_AV08');
-INSERT INTO `lbs_fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_bodies_ARRAY_AV08', 'arrays', 'error_bodies_ARRAY_AV08', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `lbs_fields` WHERE `key`='error_bodies_ARRAY_AV08');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_label', 'frontend', 'Label / Voucher field label', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_label');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_placeholder', 'frontend', 'Label / Voucher field placeholder', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_placeholder');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_title', 'frontend', 'Label / Voucher box title (Theme 11)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_title');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_subtitle', 'frontend', 'Label / Voucher box subtitle (Theme 11)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_subtitle');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_apply', 'frontend', 'Button / Apply voucher', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_apply');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_remove', 'frontend', 'Button / Remove voucher', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_remove');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_discount', 'frontend', 'Label / Discount row', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_discount');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_applied', 'frontend', 'Message / Voucher applied', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_applied');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_saved', 'frontend', 'Message / You save (use %s for the amount)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_saved');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_code', 'frontend', 'Label / Voucher code (enquiry summary)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_code');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_err_empty', 'frontend', 'Error / Voucher code is empty', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_err_empty');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_err_invalid', 'frontend', 'Error / Voucher code has invalid characters', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_err_invalid');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_err_notfound', 'frontend', 'Error / Voucher not found', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_err_notfound');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_err_expired', 'frontend', 'Error / Voucher expired or not valid at the pick-up date and time', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_err_expired');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_err_fleet', 'frontend', 'Error / Voucher not valid for the selected limo', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_err_fleet');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_err_date', 'frontend', 'Error / Pick-up date or time missing', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_err_date');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'front_voucher_err_unapplied', 'frontend', 'Error / Voucher typed but not applied', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='front_voucher_err_unapplied');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'menuVouchers', 'backend', 'Menu / Vouchers', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='menuVouchers');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'infoVouchersTitle', 'backend', 'Infobox / Vouchers', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='infoVouchersTitle');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'infoVouchersDesc', 'backend', 'Infobox / Vouchers', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='infoVouchersDesc');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'infoAddVoucherTitle', 'backend', 'Infobox / Add voucher', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='infoAddVoucherTitle');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'infoAddVoucherDesc', 'backend', 'Infobox / Add voucher', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='infoAddVoucherDesc');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'infoUpdateVoucherTitle', 'backend', 'Infobox / Update voucher', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='infoUpdateVoucherTitle');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'infoUpdateVoucherDesc', 'backend', 'Infobox / Update voucher', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='infoUpdateVoucherDesc');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'btnAddVoucher', 'backend', 'Button / + Add voucher', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='btnAddVoucher');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherCode', 'backend', 'Label / Voucher code', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherCode');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherGenerate', 'backend', 'Button / Generate code', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherGenerate');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherType', 'backend', 'Label / Discount type', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherType');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherTypePercent', 'backend', 'Label / Percentage', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherTypePercent');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherTypeAmount', 'backend', 'Label / Fixed amount', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherTypeAmount');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherDiscount', 'backend', 'Label / Discount', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherDiscount');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherValid', 'backend', 'Label / Valid', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherValid');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherValidFixed', 'backend', 'Label / Fixed date', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherValidFixed');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherValidPeriod', 'backend', 'Label / Date period', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherValidPeriod');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherValidRecurring', 'backend', 'Label / Recurring (weekly)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherValidRecurring');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherEvery', 'backend', 'Label / Every (weekday)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherEvery');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherDate', 'backend', 'Label / Date', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherDate');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherDateFrom', 'backend', 'Label / Date from', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherDateFrom');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherDateTo', 'backend', 'Label / Date to', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherDateTo');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherTimeFrom', 'backend', 'Label / Time from', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherTimeFrom');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherTimeTo', 'backend', 'Label / Time to', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherTimeTo');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherFleets', 'backend', 'Label / Limos', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherFleets');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherAllFleets', 'backend', 'Label / All limos', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherAllFleets');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherUsed', 'backend', 'Label / Times used', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherUsed');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherCodeExists', 'backend', 'Error / Voucher code exists', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherCodeExists');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherDateRange', 'backend', 'Error / End is not after start', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherDateRange');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblVoucherPercentMax', 'backend', 'Error / Percentage above 100', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblVoucherPercentMax');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblBookingVoucher', 'backend', 'Label / Voucher code (enquiry)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblBookingVoucher');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'lblBookingDiscount', 'backend', 'Label / Discount (enquiry)', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='lblBookingDiscount');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_titles_ARRAY_AV01', 'arrays', 'error_titles_ARRAY_AV01', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='error_titles_ARRAY_AV01');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_bodies_ARRAY_AV01', 'arrays', 'error_bodies_ARRAY_AV01', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='error_bodies_ARRAY_AV01');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_titles_ARRAY_AV02', 'arrays', 'error_titles_ARRAY_AV02', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='error_titles_ARRAY_AV02');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_bodies_ARRAY_AV02', 'arrays', 'error_bodies_ARRAY_AV02', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='error_bodies_ARRAY_AV02');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_titles_ARRAY_AV05', 'arrays', 'error_titles_ARRAY_AV05', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='error_titles_ARRAY_AV05');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_bodies_ARRAY_AV05', 'arrays', 'error_bodies_ARRAY_AV05', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='error_bodies_ARRAY_AV05');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_titles_ARRAY_AV06', 'arrays', 'error_titles_ARRAY_AV06', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='error_titles_ARRAY_AV06');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_bodies_ARRAY_AV06', 'arrays', 'error_bodies_ARRAY_AV06', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='error_bodies_ARRAY_AV06');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_titles_ARRAY_AV08', 'arrays', 'error_titles_ARRAY_AV08', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='error_titles_ARRAY_AV08');
+INSERT INTO `fields` (`key`, `type`, `label`, `source`, `modified`) SELECT 'error_bodies_ARRAY_AV08', 'arrays', 'error_bodies_ARRAY_AV08', 'script', NULL FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM `fields` WHERE `key`='error_bodies_ARRAY_AV08');
 
-INSERT INTO `lbs_multi_lang` (`foreign_id`, `model`, `locale`, `field`, `content`, `source`)
-SELECT f.`id`, 'pjField', l.`id`, 'title', x.`content`, 'script' FROM `lbs_fields` f
+INSERT INTO `multi_lang` (`foreign_id`, `model`, `locale`, `field`, `content`, `source`)
+SELECT f.`id`, 'pjField', l.`id`, 'title', x.`content`, 'script' FROM `fields` f
 JOIN (
  SELECT 'front_voucher_label' AS `k`, 'Promo code / Voucher' AS `content`
  UNION ALL
@@ -224,9 +228,9 @@ JOIN (
  UNION ALL
  SELECT 'error_bodies_ARRAY_AV08' AS `k`, 'The voucher you are trying to edit does not exist.' AS `content`
 ) x ON x.`k` = f.`key`
-JOIN `lbs_plugin_locale` l ON 1=1
-WHERE NOT EXISTS (SELECT 1 FROM `lbs_multi_lang` m WHERE m.`foreign_id`=f.`id` AND m.`model`='pjField' AND m.`locale`=l.`id` AND m.`field`='title');
+JOIN (SELECT * FROM `plugin_locale`) l ON 1=1
+WHERE NOT EXISTS (SELECT 1 FROM `multi_lang` m WHERE m.`foreign_id`=f.`id` AND m.`model`='pjField' AND m.`locale`=l.`id` AND m.`field`='title');
 
 -- make the admin/front label cache reload so the new labels show immediately
-UPDATE `lbs_options` SET `value`=MD5(CONCAT(NOW(), RAND())) WHERE `key`='o_fields_index';
+UPDATE `options` SET `value`=MD5(CONCAT(NOW(), RAND())) WHERE `key`='o_fields_index';
 COMMIT;
