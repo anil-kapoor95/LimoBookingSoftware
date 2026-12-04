@@ -101,6 +101,16 @@
 			return this;
 		},
 		
+		showLoader: function () {
+			this.$container.addClass('pjLbsLoading');
+			if (this.$container.children('.pjLbsLoader').length == 0) {
+				this.$container.append('<div class="pjLbsLoader" aria-hidden="true"></div>');
+			}
+		},
+		hideLoader: function () {
+			this.$container.removeClass('pjLbsLoading').children('.pjLbsLoader').remove();
+		},
+		
 		disableButtons: function () {
 			this.$container.find(".btn").each(function (i, el) {
 				pjQ.$(el).attr("disabled", "disabled");
@@ -323,7 +333,7 @@
 				if ($box.hasClass('pjLbs11-vch-open')) {
 					$box.find('.pjLbsVoucherCode').trigger('focus');
 				}
-			}).on('change.lbs dp.change.lbs', 'input[name="booking_date"], input[name="booking_time"]', function(e){
+			}).on('change.lbs dp.change.lbs', 'input[name="booking_date"], input[name="booking_time"], .date-pick, .time-pick', function(e){
 				// a voucher can depend on the pick-up date and time: check it again
 				var $f = pjQ.$('#pjLbsCheckoutForm_' + self.opts.index);
 				if ($f.find('input[name="voucher_code"]').length > 0) {
@@ -455,14 +465,16 @@
 			{
 				params.session_id = self.opts.session_id;
 			}
+			self.showLoader.call(self);
 			pjQ.$.get([this.opts.folder, "index.php?controller=pjFrontPublic&action=pjActionFleets"].join(""), params).done(function (data) {
+				self.hideLoader.call(self);
 				self.$container.html(data);
 				self.loopPrices.call(self);
 				pjQ.$('html, body').animate({
 			        scrollTop: self.$container.offset().top
 			    }, 500);
 			}).fail(function () {
-				
+				self.hideLoader.call(self);
 			});
 		},
 		loadCheckout: function () {
@@ -476,7 +488,9 @@
 			{
 				params.session_id = self.opts.session_id;
 			}
+			self.showLoader.call(self);
 			pjQ.$.get([this.opts.folder, "index.php?controller=pjFrontPublic&action=pjActionCheckout"].join(""), params).done(function (data) {
+				self.hideLoader.call(self);
 				if (data.code != undefined && data.status == 'ERR') {
 					if (!hashBang("#!/loadFleets")) 
 					{
@@ -490,7 +504,7 @@
 				    }, 500);
 				}
 			}).fail(function () {
-				
+				self.hideLoader.call(self);
 			});
 		},
 		calcPrices: function(voucher, notice, ok){

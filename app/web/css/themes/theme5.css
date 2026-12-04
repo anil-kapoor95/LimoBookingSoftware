@@ -32,3 +32,5 @@
 
 #pjWrapper .pjLbs-head .btn,
 #pjWrapper .pjLbs-head .btn:hover { color: #333; }
+/* preview loader colour */
+#pjWrapper { --pjlbs-loader: #5eb06e; }

@@ -35,3 +35,5 @@
 #pjWrapper .bootstrap-datetimepicker-widget table td.active:hover { background-color: #1ca76c; }  
 
 #pjWrapper .bootstrap-datetimepicker-widget table td.today:before { border-color: rgba(0, 0, 0, 0.2) transparent #1ca76c; }
+/* preview loader colour */
+#pjWrapper { --pjlbs-loader: #1ca76c; }

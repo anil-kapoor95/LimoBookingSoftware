@@ -502,3 +502,5 @@ html[dir="rtl"] #pjWrapper .pjLbs11PayTile:after { left: auto; right: 20px; }
 	#pjWrapper .pjLbs11-vch-entry .pjLbsBtnApplyVoucher { padding: 10px 14px; }
 	#pjWrapper .pjLbs11-vch-ticket { flex-wrap: wrap; }
 }
+/* preview loader colour follows the primary colour */
+#pjWrapper { --pjlbs-loader: var(--t11-accent); }

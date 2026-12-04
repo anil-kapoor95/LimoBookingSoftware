@@ -24,7 +24,7 @@ if ($pjLbsVst == 'OK' && $pjLbsVmode == 'rows')
 			<span class="pjLbs11-vch-ico"><span class="glyphicon glyphicon-tag"></span></span>
 			<span class="pjLbs11-vch-info">
 				<strong><?php echo pjSanitize::html($pjLbsVp['voucher_applied']); ?></strong>
-				<small><?php echo pjSanitize::html(str_replace('%s', pjUtil::formatCurrencySign(number_format($pjLbsVp['discount'], 2), $pjLbsVcur), __('front_voucher_saved', true))); ?></small>
+				<small><?php echo str_replace('%s', pjUtil::formatCurrencySign(number_format($pjLbsVp['discount'], 2), $pjLbsVcur), pjSanitize::html(__('front_voucher_saved', true))); ?></small>
 			</span>
 			<button type="button" class="pjLbsBtnRemoveVoucher pjLbs11-vch-remove"><?php __('front_voucher_remove'); ?></button>
 		</div>
