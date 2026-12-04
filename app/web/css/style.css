@@ -210,6 +210,6 @@ html[dir="rtl"] #pjWrapper .pjLbs-discount a.pjLbsBtnRemoveVoucher { margin-left
 /* page loader (shown while a step is loading; colour comes from the active theme) */
 #pjWrapper .container-fluid { position: relative; }
 #pjWrapper .pjLbsLoading { min-height: 260px; }
-#pjWrapper .pjLbsLoader { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,.65); }
-#pjWrapper .pjLbsLoader:before { content: ""; width: 46px; height: 46px; box-sizing: border-box; border-radius: 50%; border: 4px solid rgba(128,128,128,.22); border-top-color: var(--pjlbs-loader, #555); animation: pjLbsSpin .8s linear infinite; }
+#pjWrapper .pjLbsLoader { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 50; background: rgba(255,255,255,.65); }
+#pjWrapper .pjLbsLoader:before { content: ""; display: block; position: sticky; top: 42vh; margin: 90px auto 0; width: 46px; height: 46px; box-sizing: border-box; border-radius: 50%; border: 4px solid rgba(128,128,128,.22); border-top-color: var(--pjlbs-loader, #555); animation: pjLbsSpin .8s linear infinite; }
 @keyframes pjLbsSpin { to { transform: rotate(360deg); } }

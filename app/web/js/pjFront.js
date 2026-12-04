@@ -828,6 +828,7 @@
 								}
 							}
 						}).fail(function () {
+							self.hideLoader.call(self);
 							self.enableButtons.call(self);
 						});
 						return false;
@@ -951,14 +952,17 @@
 				$form.validate({
 					submitHandler: function (form) {
 						self.disableButtons.call(self);
+						self.showLoader.call(self);
 						var $form = pjQ.$(form);
 						pjQ.$.post([self.opts.folder, "index.php?controller=pjFrontEnd&action=pjActionSaveBooking"].join(""), $form.serialize()).done(function (data) {
 							if (data.code == "200") {
 								self.getPaymentForm.call(self, data);
 							} else if (data.code == "119") {
+								self.hideLoader.call(self);
 								self.enableButtons.call(self);
 							} else if (data.code == "121") {
 								// the voucher is not valid any more: back to the form, which shows the reason
+								self.hideLoader.call(self);
 								self.enableButtons.call(self);
 								if (!hashBang("#!/loadCheckout")) 
 								{
@@ -986,8 +990,14 @@
 			{
 				params.session_id = self.opts.session_id;
 			}
+			self.showLoader.call(self);
 			pjQ.$.get([this.opts.folder, "index.php?controller=pjFrontPublic&action=pjActionGetPaymentForm"].join(""), params).done(function (data) {
+				self.hideLoader.call(self);
 				self.$container.html(data);
+				if (obj.payment == 'paypal' || obj.payment == 'authorize' || (obj.payment == 'stripe' && self.$container.find("a.lbsStripeRedirect").length)) {
+					// the browser is about to leave for the payment page: keep the spinner until it does
+					self.showLoader.call(self);
+				}
 				switch (obj.payment) {
 					case 'paypal':
 						self.$container.find("form[name='lbsPaypal']").trigger('submit');
@@ -1012,6 +1022,7 @@
 			        scrollTop: self.$container.offset().top
 			    }, 500);
 			}).fail(function () {
+				self.hideLoader.call(self);
 				log("Deferred is rejected");
 			});
 		}
