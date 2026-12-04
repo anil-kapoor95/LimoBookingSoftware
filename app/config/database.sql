@@ -1358,7 +1358,12 @@ INSERT INTO `lbs_fields` (`id`, `key`, `type`, `label`, `source`, `modified`) VA
 (1072, 'lblTheme11Fit_cover', 'backend', 'Label / Cover (fill and crop)', 'script', NULL),
 (1073, 'front_choose_service', 'frontend', 'Label / Choose a service', 'script', NULL),
 (1074, 'front_services_available', 'frontend', 'Label / Services', 'script', NULL),
-(1075, 'front_close_services', 'frontend', 'Label / Close', 'script', NULL);
+(1075, 'front_close_services', 'frontend', 'Label / Close', 'script', NULL),
+(1076, 'front_passengers_invalid', 'frontend', 'Label / Passengers invalid', 'script', NULL),
+(1077, 'front_passengers_max', 'frontend', 'Label / Passengers maximum (%s = vehicle capacity)', 'script', NULL),
+(1078, 'front_stripe_other_method', 'frontend', 'Label / Choose another payment method', 'script', NULL),
+(1079, 'front_stripe_method_changed', 'frontend', 'Label / Payment method changed (%s = method)', 'script', NULL),
+(1080, 'front_stripe_method_redirect', 'frontend', 'Label / Redirecting to the payment page', 'script', NULL);
 
 INSERT INTO `lbs_multi_lang` (`id`, `foreign_id`, `model`, `locale`, `field`, `content`, `source`) VALUES
 (NULL, 1, 'pjField', 1, 'title', 'Add language', 'script'),
@@ -2481,7 +2486,12 @@ INSERT INTO `lbs_multi_lang` (`id`, `foreign_id`, `model`, `locale`, `field`, `c
 (NULL, 1072, 'pjField', 1, 'title', 'Cover (fill and crop)', 'script'),
 (NULL, 1073, 'pjField', 1, 'title', 'Choose a service', 'script'),
 (NULL, 1074, 'pjField', 1, 'title', 'Services', 'script'),
-(NULL, 1075, 'pjField', 1, 'title', 'Close', 'script');
+(NULL, 1075, 'pjField', 1, 'title', 'Close', 'script'),
+(NULL, 1076, 'pjField', 1, 'title', 'Please enter a valid number of passengers.', 'script'),
+(NULL, 1077, 'pjField', 1, 'title', 'Maximum passengers for this vehicle is %s.', 'script'),
+(NULL, 1078, 'pjField', 1, 'title', 'Choose another payment method', 'script'),
+(NULL, 1079, 'pjField', 1, 'title', 'Your payment method has been changed to %s. Your booking is saved.', 'script'),
+(NULL, 1080, 'pjField', 1, 'title', 'Redirecting you to the payment page...', 'script');
 
 INSERT INTO `lbs_options` (`foreign_id`, `key`, `tab_id`, `value`, `label`, `type`, `order`, `is_visible`, `style`) VALUES
 (1, 'o_date_format', 1, 'd.m.Y|m.d.Y|Y.m.d|j.n.Y|n.j.Y|Y.n.j|d/m/Y|m/d/Y|Y/m/d|j/n/Y|n/j/Y|Y/n/j|d-m-Y|m-d-Y|Y-m-d|j-n-Y|n-j-Y|Y-n-j::d-m-Y', 'd.m.Y (25.09.2012)|m.d.Y (09.25.2012)|Y.m.d (2012.09.25)|j.n.Y (25.9.2012)|n.j.Y (9.25.2012)|Y.n.j (2012.9.25)|d/m/Y (25/09/2012)|m/d/Y (09/25/2012)|Y/m/d (2012/09/25)|j/n/Y (25/9/2012)|n/j/Y (9/25/2012)|Y/n/j (2012/9/25)|d-m-Y (25-09-2012)|m-d-Y (09-25-2012)|Y-m-d (2012-09-25)|j-n-Y (25-9-2012)|n-j-Y (9-25-2012)|Y-n-j (2012-9-25)', 'enum', 1, 1, NULL),

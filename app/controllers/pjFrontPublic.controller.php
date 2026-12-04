@@ -88,6 +88,16 @@ class pjFrontPublic extends pjFront
 						}
 					}
 					
+					// passengers: a whole number from 1 up to the capacity of the chosen vehicle
+					$pax_fleet = pjFleetModel::factory()->find($_SESSION[$this->defaultStore]['fleet_id'])->getData();
+					$pax_max = !empty($pax_fleet) ? (int) $pax_fleet['passengers'] : 0;
+					$pax_status = pjAppController::checkPassengers(isset($_POST['passengers']) ? $_POST['passengers'] : '', $pax_max);
+					if ($pax_status != 'OK')
+					{
+						pjAppController::jsonResponse(array('status' => 'ERR', 'code' => 123, 'field' => 'passengers', 'text' => pjAppController::passengersMessage($pax_status, $pax_max)));
+					}
+					$_POST['passengers'] = (int) $_POST['passengers'];
+					
 					$date_time = pjUtil::formatDate($_POST['booking_date'], $this->option_arr['o_date_format']) . ' ' . date("H:i:s", strtotime($_POST['booking_time']));
 					$date_time_ts = strtotime($date_time);
 					$chk_dt = pjAppController::getVoucherDateTime($_POST, $this->option_arr);

@@ -107,6 +107,14 @@
 				this.$container.append('<div class="pjLbsLoader" aria-hidden="true"></div>');
 			}
 		},
+		showPaxMessage: function ($field, kind) {
+			/* short validation message under the passengers field (texts are multilingual labels kept in data attributes) */
+			var v = $field.closest('form').data('validator');
+			if (!v) { return; }
+			var eo = {};
+			eo[$field.attr('name')] = kind == 'max' ? $field.attr('data-msg-pax-max') : $field.attr('data-msg-pax-invalid');
+			v.showErrors(eo);
+		},
 		hideLoader: function () {
 			this.$container.removeClass('pjLbsLoading').children('.pjLbsLoader').remove();
 		},
@@ -672,6 +680,32 @@
 				}
 			});
 			
+			/* passengers: only digits can be typed, pasted or dropped; a value above the vehicle capacity is brought back to it */
+			pjQ.$('#pjLbsCheckoutForm_' + self.opts.index).find('input[name="passengers"]').on('keydown.pax', function (e) {
+				var k = e.which || e.keyCode;
+				if (e.ctrlKey || e.metaKey || e.altKey) { return; }
+				if (k == 8 || k == 9 || k == 13 || k == 27 || k == 46 || (k >= 35 && k <= 40)) { return; }
+				if ((k >= 48 && k <= 57 && !e.shiftKey) || (k >= 96 && k <= 105)) { return; }
+				e.preventDefault();
+			}).on('input.pax paste.pax drop.pax', function () {
+				var el = this, $el = pjQ.$(el);
+				// paste / drop: read the value once the browser has applied it
+				setTimeout(function () {
+					var raw = el.value, v = raw.replace(/[^0-9]/g, '').replace(/^0+/, ''), max = parseInt($el.attr('data-max'), 10) || 0, kind = '';
+					if (v !== raw) { kind = 'invalid'; }
+					if (max > 0 && v !== '' && parseInt(v, 10) > max) { v = String(max); kind = 'max'; }
+					if (v !== raw) { el.value = v; }
+					if (kind !== '') {
+						self.showPaxMessage.call(self, $el, kind);
+					} else if (v !== '' && $el.closest('form').data('validator')) {
+						$el.closest('form').data('validator').element(el);
+					}
+				}, 0);
+			}).on('blur.pax', function () {
+				if ($el_valid(this)) { pjQ.$(this).closest('form').data('validator').element(this); }
+			});
+			function $el_valid(el) { return !!pjQ.$(el).closest('form').data('validator'); }
+			
 			if(pjQ.$('#pjLbsCalendarLocale').length > 0)
 			{
 				var fday = parseInt(pjQ.$('#pjLbsCalendarLocale').data('fday'), 10);
@@ -718,6 +752,10 @@
 		                $spinnerValue = $spinnerValue --- 1;
 		            };
 
+		            if (isNaN($spinnerValue)) {
+		                $spinnerValue = 1;
+		            };
+		            var paxHitMax = $maxValue > 0 && $spinnerValue > $maxValue;
 		            if ($spinnerValue <= 1) {
 		                $spinnerValue = 1;
 		            };
@@ -725,6 +763,11 @@
 		                $spinnerValue = $maxValue;
 		            };
 		            $spinnerField.val($spinnerValue);
+		            if (paxHitMax) {
+		                self.showPaxMessage.call(self, $spinnerField, 'max');
+		            } else if ($spinnerField.closest('form').data('validator')) {
+		                $spinnerField.closest('form').data('validator').element($spinnerField);
+		            }
 
 		            self.calcPrices.call(self);
 		            
@@ -751,16 +794,44 @@
 					};
 					pjQ.$.validator.methods.required.pjTrim = true;
 				}
+				// passengers: digits only, at least 1 and not above the capacity of the chosen vehicle
+				if (pjQ.$.validator && !pjQ.$.validator.methods.pjLbsPax) {
+					pjQ.$.validator.addMethod('pjLbsPax', function (value, element) {
+						var max = parseInt(pjQ.$(element).attr('data-max'), 10) || 0;
+						if (!/^[0-9]{1,4}$/.test(value)) { return false; }
+						var n = parseInt(value, 10);
+						return n >= 1 && (max <= 0 || n <= max);
+					});
+				}
 				$form.validate({
 					rules: {
 						"captcha": {
 							remote: remote_url
+						},
+						"passengers": {
+							pjLbsPax: true
+						}
+					},
+					messages: {
+						"passengers": {
+							pjLbsPax: function (params, element) {
+								var $el = pjQ.$(element), max = parseInt($el.attr('data-max'), 10) || 0, v = pjQ.$.trim($el.val());
+								return (/^[0-9]{1,4}$/.test(v) && max > 0 && parseInt(v, 10) > max) ? $el.attr('data-msg-pax-max') : $el.attr('data-msg-pax-invalid');
+							}
 						}
 					},
 					onkeyup: false,
 					errorElement: 'li',
 					errorPlacement: function (error, element) {
-						if(element.attr('name') == 'booking_date' || element.attr('name') == 'booking_time' || element.attr('name') == 'c_flight_time')
+						if(element.attr('name') == 'passengers')
+						{
+							var $fg = element.closest('.form-group');
+							var $ul = $fg.find('.help-block ul').first();
+							if ($ul.length == 0) {
+								$ul = pjQ.$('<div class="help-block with-errors"><ul class="list-unstyled"></ul></div>').appendTo($fg).find('ul');
+							}
+							error.appendTo($ul);
+						}else if(element.attr('name') == 'booking_date' || element.attr('name') == 'booking_time' || element.attr('name') == 'c_flight_time')
 						{
 							error.appendTo(element.parent().next().find('ul'));
 						}else if(element.attr('name') == 'terms'){
@@ -814,8 +885,8 @@
 								        scrollTop: self.$container.offset().top
 								    }, 500);
 									pjQ.$('#pjLbsEarlierModal').modal('show');
-								} else if (data.code == '122') {
-									// a required field holds only spaces
+								} else if (data.code == '122' || data.code == '123') {
+									// a required field holds only spaces / the passengers value is not valid for this vehicle
 									self.enableButtons.call(self);
 									var eo = {};
 									eo[data.field] = data.text;
@@ -960,6 +1031,14 @@
 							} else if (data.code == "119") {
 								self.hideLoader.call(self);
 								self.enableButtons.call(self);
+							} else if (data.code == "123") {
+								// the passengers value is not valid for this vehicle: back to the form
+								self.hideLoader.call(self);
+								self.enableButtons.call(self);
+								if (!hashBang("#!/loadCheckout")) 
+								{
+									self.loadCheckout.call(self);
+								}
 							} else if (data.code == "121") {
 								// the voucher is not valid any more: back to the form, which shows the reason
 								self.hideLoader.call(self);

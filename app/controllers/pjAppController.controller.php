@@ -492,6 +492,42 @@ class pjAppController extends pjController
 	}
 	
 	/**
+	 * Server-side check of the passengers value coming from the browser: digits only, at least 1 and,
+	 * when the vehicle has a capacity, not above it.
+	 *
+	 * @return string 'OK', 'invalid' (not a positive whole number) or 'max' (above the vehicle capacity)
+	 */
+	public static function checkPassengers($value, $max)
+	{
+		if (!is_scalar($value) || is_bool($value))
+		{
+			return 'invalid';
+		}
+		$value = trim((string) $value);
+		if (!preg_match('/^[0-9]{1,4}$/', $value) || (int) $value < 1)
+		{
+			return 'invalid';
+		}
+		if ((int) $max > 0 && (int) $value > (int) $max)
+		{
+			return 'max';
+		}
+		return 'OK';
+	}
+	
+	/**
+	 * Message (a multilingual label) for a failed passengers check.
+	 */
+	public static function passengersMessage($status, $max)
+	{
+		if ($status == 'max')
+		{
+			return str_replace('%s', (int) $max, __('front_passengers_max', true));
+		}
+		return __('front_passengers_invalid', true);
+	}
+	
+	/**
 	 * Price of an enquiry.
 	 *
 	 * 'subtotal' is the amount BEFORE the voucher discount; 'discount' is taken off it and tax,

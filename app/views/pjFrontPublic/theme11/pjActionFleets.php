@@ -94,7 +94,7 @@
 						<div class="pjLbs11-foot">
 							<button type="button" class="pjLbs11-trig pjLbs11Trig" aria-haspopup="true">
 								<span class="pjLbs11-trig-txt pjLbs11TrigTxt" data-default="<?php echo pjSanitize::html(__('front_choose_service', true));?>"><?php echo $selected_name !== NULL ? pjSanitize::html($selected_name) : pjSanitize::html(__('front_choose_service', true));?></span>
-								<span class="pjLbs11-trig-n"><?php echo pjSanitize::html(__('front_services_available', true));?> <b><?php echo count($service_arr);?></b> <span class="glyphicon glyphicon-chevron-up"></span></span>
+								<span class="pjLbs11-trig-n"><?php echo pjSanitize::html(__('front_services_available', true));?> <b><?php echo count($service_arr);?></b></span>
 							</button>
 							<div class="pjLbs11-act">
 								<input type="submit" id="pjLbsBtnReserve_<?php echo $v['id'];?>" value="<?php __('front_btn_reserve');?>"<?php echo $is_selected ? '' : ' disabled="disabled"';?> class="btn btn-primary btn-block pjLbsBtnReserve">
@@ -103,7 +103,6 @@
 						<div class="pjLbs11-ov">
 							<div class="pjLbs11-ovh">
 								<span><?php __('front_choose_service');?></span>
-								<button type="button" class="pjLbs11-close pjLbs11Close" aria-label="<?php echo pjSanitize::html(__('front_close_services', true));?>"><span class="glyphicon glyphicon-remove"></span></button>
 							</div>
 							<div class="pjLbs11-pills">
 								<?php

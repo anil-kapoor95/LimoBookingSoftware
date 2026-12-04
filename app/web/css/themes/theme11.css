@@ -57,7 +57,7 @@ body #pjWrapper { font-size: 15px; line-height: 1.55; font-weight: 400; color: v
 #pjWrapper .pjLbs-head .btn-group { float: none !important; }
 #pjWrapper .pjLbs-head .btn-default { height: auto; display: flex; align-items: center; gap: 8px; background: var(--t11-card); border: var(--t11-bw) solid var(--t11-line); border-radius: var(--t11-ri); padding: 9px 12px; color: var(--t11-heading); font-size: 13px; font-weight: 600; text-transform: none; box-shadow: none; }
 #pjWrapper .pjLbs-head .btn-default img { width: 20px; height: auto; border-radius: 2px; }
-#pjWrapper .pjLbs-head .dropdown-menu { background: var(--t11-card); border: var(--t11-bw) solid var(--t11-line); border-radius: var(--t11-ri); box-shadow: 0 14px 40px rgba(22, 17, 61, .16); padding: 6px; min-width: 160px; right: 0; left: auto; }
+#pjWrapper .pjLbs-head .dropdown-menu { background: var(--t11-card); border: var(--t11-bw) solid var(--t11-line); border-radius: var(--t11-rp); box-shadow: 0 14px 40px rgba(22, 17, 61, .16); padding: 6px; min-width: 160px; right: 0; left: auto; }
 #pjWrapper .pjLbs-head .dropdown-menu li a { color: var(--t11-heading); padding: 8px 10px; border-radius: 8px; font-weight: 500; line-height: 1.4; }
 #pjWrapper .pjLbs-head .dropdown-menu li a img { width: 20px; height: auto; margin-right: 8px; }
 #pjWrapper .pjLbs-head .dropdown-menu li a:hover { background: var(--t11-soft); color: var(--t11-heading); }
@@ -261,7 +261,7 @@ html[dir="rtl"] #pjWrapper .pjLbs-box-title:before { order: 0; }
 #pjWrapper .pjLbs11-left .pjLbs-spinner-result { max-width: none; }
 
 /* places autocomplete dropdown */
-#pjWrapper .pjLbs-pac { position: absolute; left: 0; right: 0; top: 100%; z-index: 50; margin: -12px 0 0; padding: 6px; list-style: none; background: var(--t11-card); border: var(--t11-bw) solid var(--t11-line); border-radius: var(--t11-ri); box-shadow: 0 14px 40px rgba(22, 17, 61, .16); max-height: 260px; overflow-y: auto; }
+#pjWrapper .pjLbs-pac { position: absolute; left: 0; right: 0; top: 100%; z-index: 50; margin: -12px 0 0; padding: 6px; list-style: none; background: var(--t11-card); border: var(--t11-bw) solid var(--t11-line); border-radius: var(--t11-rp); box-shadow: 0 14px 40px rgba(22, 17, 61, .16); max-height: 260px; overflow-y: auto; }
 #pjWrapper .pjLbs-pac li { padding: 9px 12px; border-radius: 8px; font-size: 14px; color: var(--t11-heading); cursor: pointer; line-height: 1.35; }
 #pjWrapper .pjLbs-pac li:hover, #pjWrapper .pjLbs-pac li.on { background: var(--t11-soft); }
 
@@ -504,3 +504,5 @@ html[dir="rtl"] #pjWrapper .pjLbs11PayTile:after { left: auto; right: 20px; }
 }
 /* preview loader colour follows the primary colour */
 #pjWrapper { --pjlbs-loader: var(--t11-accent); }
+/* popup radius: lists and menus keep a sensible corner even when the field shape is Pill / Round (999px) */
+#pjWrapper { --t11-rp: min(var(--t11-ri, 12px), 18px); }

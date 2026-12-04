@@ -131,7 +131,7 @@ $week_start = isset($tpl['option_arr']['o_week_start']) && in_array((int) $tpl['
 					<div class="form-group">
 						<div class="btn-group pjLbs-spinner" role="group">
 							<button type="button" class="btn pjLbs-spinner pjLbs-spinner-down">-</button>
-							<input type="text" name="passengers" class="pjLbs-spinner-result required" maxlength="3" value="<?php echo isset($FORM['passengers']) ? $FORM['passengers'] : 1;?>" data-max="<?php echo $tpl['fleet_arr']['passengers'];?>" aria-required="true" data-msg-required="<?php __('front_required_field');?>">
+							<input type="text" name="passengers" class="pjLbs-spinner-result required" maxlength="3" value="<?php echo isset($FORM['passengers']) ? $FORM['passengers'] : 1;?>" data-max="<?php echo (int) $tpl['fleet_arr']['passengers'];?>" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-msg-pax-invalid="<?php echo pjSanitize::html(__('front_passengers_invalid', true));?>" data-msg-pax-max="<?php echo pjSanitize::html(str_replace('%s', (int) $tpl['fleet_arr']['passengers'], __('front_passengers_max', true)));?>" aria-required="true" data-msg-required="<?php __('front_required_field');?>">
 							<button type="button" class="btn pjLbs-spinner pjLbs-spinner-up">+</button>
 						</div>
 						<div class="help-block with-errors"><ul class="list-unstyled"></ul></div>
@@ -283,7 +283,7 @@ $week_start = isset($tpl['option_arr']['o_week_start']) && in_array((int) $tpl['
 									<div class="btn-group pjLbs-spinner" role="group" aria-label="...">
 	            						<button type="button" class="btn pjLbs-spinner pjLbs-spinner-down">-</button>
 
-										<input type="text" name="passengers" class="pjLbs-spinner-result" maxlength="3" value="<?php echo isset($FORM['passengers']) ? $FORM['passengers'] : 1;?>" data-max="<?php echo $tpl['fleet_arr']['passengers'];?>">
+										<input type="text" name="passengers" class="pjLbs-spinner-result" maxlength="3" value="<?php echo isset($FORM['passengers']) ? $FORM['passengers'] : 1;?>" data-max="<?php echo (int) $tpl['fleet_arr']['passengers'];?>" inputmode="numeric" pattern="[0-9]*" autocomplete="off" data-msg-pax-invalid="<?php echo pjSanitize::html(__('front_passengers_invalid', true));?>" data-msg-pax-max="<?php echo pjSanitize::html(str_replace('%s', (int) $tpl['fleet_arr']['passengers'], __('front_passengers_max', true)));?>">
 
 										<button type="button" class="btn pjLbs-spinner pjLbs-spinner-up">+</button>
 									</div>

@@ -265,6 +265,15 @@ class pjFrontEnd extends pjFront
 			$STORE = @$_SESSION[$this->defaultStore];
 			$FORM = @$_SESSION[$this->defaultForm];
 			
+			// The passengers value is checked again against the vehicle before anything is saved
+			$pax_fleet = pjFleetModel::factory()->find($STORE['fleet_id'])->getData();
+			$pax_max = !empty($pax_fleet) ? (int) $pax_fleet['passengers'] : 0;
+			$pax_status = pjAppController::checkPassengers(isset($FORM['passengers']) ? $FORM['passengers'] : '', $pax_max);
+			if ($pax_status != 'OK')
+			{
+				pjAppController::jsonResponse(array('code' => 123, 'text' => pjAppController::passengersMessage($pax_status, $pax_max)));
+			}
+			
 			// A voucher that is no longer valid stops the booking before anything is saved
 			if (!empty($FORM['voucher_code']))
 			{
@@ -554,7 +563,7 @@ class pjFrontEnd extends pjFront
 		}
 	}
 		
-	private function stripeLoadBooking()
+	private function stripeLoadBooking($require_stripe = TRUE)
 	{
 		$id = isset($_GET['booking_id']) ? (int) $_GET['booking_id'] : 0;
 		$hash = isset($_GET['hash']) ? (string) $_GET['hash'] : '';
@@ -569,7 +578,7 @@ class pjFrontEnd extends pjFront
 			->join('pjMultiLang', "t4.model='pjService' AND t4.foreign_id=t1.service_id AND t4.field='name' AND t4.locale='".$this->getLocaleId()."'", 'left outer')
 			->join('pjClient', "t5.id=t1.client_id", 'left outer')
 			->find($id)->getData();
-		if (empty($booking_arr) || $booking_arr['payment_method'] != 'stripe' || !hash_equals(pjAppController::stripeHash($booking_arr), $hash))
+		if (empty($booking_arr) || ($require_stripe && $booking_arr['payment_method'] != 'stripe') || !hash_equals(pjAppController::stripeHash($booking_arr), $hash))
 		{
 			return FALSE;
 		}
@@ -583,6 +592,8 @@ class pjFrontEnd extends pjFront
 		$this->set('stripe_state', $state);
 		if ($booking_arr)
 		{
+			$this->set('alt_methods', in_array($state, array('cancelled', 'failed')) ? $this->stripeAltMethods($booking_arr) : array());
+			$this->set('method_url', PJ_INSTALL_URL . 'index.php?controller=pjFrontEnd&action=pjActionStripeChangeMethod&booking_id=' . (int) $booking_arr['id'] . '&hash=' . pjAppController::stripeHash($booking_arr));
 			$this->set('retry_url', PJ_INSTALL_URL . 'index.php?controller=pjFrontEnd&action=pjActionStripeRetry&booking_id=' . (int) $booking_arr['id'] . '&hash=' . pjAppController::stripeHash($booking_arr));
 		}
 	}
@@ -668,6 +679,90 @@ class pjFrontEnd extends pjFront
 	{
 		$booking_arr = $this->stripeLoadBooking();
 		$this->stripeShowStatus($booking_arr === FALSE ? 'invalid' : 'cancelled', $booking_arr);
+	}
+	
+	/**
+	 * Payment methods the customer can switch an unpaid booking to without starting again:
+	 * only methods that need nothing more than the booking itself (cash, PayPal, Stripe) and that are enabled.
+	 */
+	private function stripeAltMethods($booking_arr)
+	{
+		$labels = __('payment_methods', true, false);
+		$alt = array();
+		foreach (array('cash', 'paypal', 'stripe') as $k)
+		{
+			if ($k == $booking_arr['payment_method'])
+			{
+				continue;
+			}
+			if (!isset($this->option_arr['o_allow_' . $k]) || $this->option_arr['o_allow_' . $k] != 'Yes')
+			{
+				continue;
+			}
+			if ($k == 'paypal' && pjObject::getPlugin('pjPaypal') === NULL)
+			{
+				continue;
+			}
+			$alt[$k] = isset($labels[$k]) ? $labels[$k] : $k;
+		}
+		return $alt;
+	}
+	
+	public function pjActionStripeChangeMethod()
+	{
+		$booking_arr = $this->stripeLoadBooking(FALSE);
+		if ($booking_arr === FALSE)
+		{
+			$this->stripeShowStatus('invalid');
+			return;
+		}
+		$payment_arr = pjBookingPaymentModel::factory()->where('booking_id', $booking_arr['id'])->where('payment_type', 'online')->limit(1)->findAll()->getData();
+		if (!empty($payment_arr) && $payment_arr[0]['status'] == 'paid')
+		{
+			$this->stripeShowStatus('paid', $booking_arr);
+			return;
+		}
+		$method = isset($_POST['method']) ? (string) $_POST['method'] : '';
+		$alt = $this->stripeAltMethods($booking_arr);
+		if (!isset($alt[$method]))
+		{
+			$this->stripeShowStatus('cancelled', $booking_arr);
+			return;
+		}
+		// the booking keeps all its details and amounts: only the way of paying changes
+		pjBookingModel::factory()->reset()->where('id', $booking_arr['id'])->limit(1)->modifyAll(array('payment_method' => $method));
+		pjBookingPaymentModel::factory()->reset()->where('booking_id', $booking_arr['id'])->where('payment_type', 'online')->modifyAll(array('payment_method' => $method));
+		$this->log('Payment method of booking ' . $booking_arr['id'] . ' changed from ' . $booking_arr['payment_method'] . ' to ' . $method);
+		$booking_arr['payment_method'] = $method;
+		
+		switch ($method)
+		{
+			case 'stripe':
+				header("Location: " . PJ_INSTALL_URL . 'index.php?controller=pjFrontEnd&action=pjActionStripeRetry&booking_id=' . (int) $booking_arr['id'] . '&hash=' . pjAppController::stripeHash($booking_arr));
+				exit;
+			case 'paypal':
+				$this->set('params', array(
+					'name' => 'lbsPaypal',
+					'id' => 'lbsPaypal',
+					'business' => $this->option_arr['o_paypal_address'],
+					'client_id' => $this->option_arr['o_paypal_client_id'],
+					'client_secret' => $this->option_arr['o_paypal_client_secret'],
+					'item_name' => pjSanitize::html($booking_arr['uuid']),
+					'custom' => $booking_arr['id'],
+					'amount' => $booking_arr['deposit'],
+					'currency_code' => $this->option_arr['o_currency'],
+					'return' => $this->option_arr['o_thankyou_page'],
+					'failure_url' => $this->option_arr['o_paypal_cancel_url'],
+					'notify_url' => PJ_INSTALL_URL . 'index.php?controller=pjFrontEnd&action=pjActionConfirmPaypal',
+					'target' => '_self',
+					'charset' => 'utf-8'
+				));
+				$this->stripeShowStatus('redirect', $booking_arr);
+				break;
+			default:
+				$this->set('method_label', $alt[$method]);
+				$this->stripeShowStatus('changed', $booking_arr);
+		}
 	}
 	
 	public function pjActionStripeRetry()
